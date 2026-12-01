@@ -1,0 +1,16 @@
+#!/usr/bin/python3 -I
+import os
+import sys
+
+# Cheese initializes Clutter before the Settings window opens. On this image
+# its EGL display is incompatible with the private Mali library used by Mutter.
+paths = os.environ.get("LD_LIBRARY_PATH", "").split(":")
+settings_paths = [p for p in paths if p.rstrip("/") != "/opt/rockchip/gnome-mali/lib"]
+if settings_paths != paths:
+    if settings_paths:
+        os.environ["LD_LIBRARY_PATH"] = ":".join(settings_paths)
+    else:
+        del os.environ["LD_LIBRARY_PATH"]
+
+program = "/usr/bin/gnome-control-center"
+os.execv(program, [program, *sys.argv[1:]])
