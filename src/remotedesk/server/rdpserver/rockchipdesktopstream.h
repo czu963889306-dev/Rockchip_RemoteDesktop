@@ -38,15 +38,17 @@ public:
         profile_.clear();
     }
     bool live() const { return live_ && clock_.elapsed() - lastFrame_ < 1800; }
-    void configure(int w, int h, int fps, int bitrate, qint64 lastTimestamp)
+    void configure(int sourceWidth, int sourceHeight, int w, int h, int fps, int bitrate, qint64 lastTimestamp)
     {
-        const QByteArray next = "FLV1 " + QByteArray::number(w) + ' ' + QByteArray::number(h) + ' ' +
+        const QByteArray next = "FLV2 " + QByteArray::number(sourceWidth) + ' ' +
+                                QByteArray::number(sourceHeight) + ' ' + QByteArray::number(w) + ' ' + QByteArray::number(h) + ' ' +
                                 QByteArray::number(fps) + ' ' + QByteArray::number(bitrate) + '\n';
         const qint64 now = clock_.elapsed();
         if (profile_ != next) {
             stop();
             profile_ = next;
             retryAt_ = 0;
+            retryDelayMs_ = 3000;
         }
         if (socket_.state() != QLocalSocket::UnconnectedState && now - lastFrame_ > 3500) {
             socket_.abort();
@@ -56,7 +58,8 @@ public:
             reader_ = {};
             origin_ = lastTimestamp + 1 - now;
             lastFrame_ = now;
-            retryAt_ = now + 3000;
+            retryAt_ = now + retryDelayMs_;
+            retryDelayMs_ = qMin(60000, 2 * retryDelayMs_);
             socket_.connectToServer(QString::fromLocal8Bit(qgetenv("QTRD_RK_CAPTURE_SOCKET")));
         }
     }
@@ -78,6 +81,7 @@ private:
                 else
                     frameTime_ += qMax<qint64>(1, now - lastFrame_);
             }
+            retryDelayMs_ = 3000;
             lastSourceTime_ = ts;
             lastFrame_ = now;
             live_ = true;
@@ -96,5 +100,6 @@ private:
     qint64 frameTime_ = 0;
     quint32 lastSourceTime_ = 0;
     qint64 origin_ = 0, retryAt_ = 0, lastFrame_ = 0;
+    int retryDelayMs_ = 3000;
     bool live_ = false;
 };

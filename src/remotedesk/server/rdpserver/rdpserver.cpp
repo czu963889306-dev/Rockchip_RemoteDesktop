@@ -6509,9 +6509,8 @@ void RDPServer::updateRockchipStream(const QSize& input)
 {
     if (qEnvironmentVariableIsEmpty("QTRD_RK_CAPTURE_SOCKET"))
         return;
-    // This board has a single HDMI scanout. Other sources use the selected
-    // desktop capture backend, including its multi-monitor region handling.
-    if (input != QSize(3840, 2160) || configCodec_ != CodecType::H264 ||
+    // The helper checks the active KMS primary plane against this source size.
+    if (!input.isValid() || configCodec_ != CodecType::H264 ||
         configHwEncodeMode_ == HwEncodeMode::Off || !screenCapturer_ ||
         screenCapturer_->originX() || screenCapturer_->originY()) {
         if (rockchipStream_) rockchipStream_->stop();
@@ -6540,7 +6539,7 @@ void RDPServer::updateRockchipStream(const QSize& input)
     }
     const int width = (input.width() * configScale_ / 100) & ~1;
     const int height = (input.height() * configScale_ / 100) & ~1;
-    rockchipStream_->configure(width, height, configFps_,
+    rockchipStream_->configure(input.width(), input.height(), width, height, configFps_,
         videoBitrateFor(width, height, configFps_, configCodec_), lastSentVideoTs_);
 }
 #endif
