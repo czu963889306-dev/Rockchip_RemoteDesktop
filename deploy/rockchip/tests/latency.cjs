@@ -49,6 +49,12 @@ async function run() {
     const [url, user, passwordFile] = process.argv.slice(2);
     if (!url || !user || !passwordFile || !process.env.CHROMIUM)
         throw Error('Set CHROMIUM and pass the desktop URL, web username and password file.');
+    if (process.env.DIRECT === '1') {
+        const host=new URL(url).hostname;
+        const bypass=new Set([...(process.env.no_proxy||'').split(','),...(process.env.NO_PROXY||'').split(','),host]);
+        bypass.delete('');
+        process.env.no_proxy=process.env.NO_PROXY=[...bypass].join(',');
+    }
     const browser = await chromium.launch({executablePath: process.env.CHROMIUM});
     try {
         const page = await browser.newPage({viewport:{width:1920,height:1080},
@@ -119,7 +125,10 @@ async function run() {
                     started=performance.now();
             }
             document.addEventListener('pointerrawupdate',start,true);
-            document.addEventListener('mousemove',start,true);
+            document.addEventListener('mousemove',e=>{
+                if(window.sweep && e.buttons===1) ++window.sweep.inputEvents;
+                start(e);
+            },true);
             function sample() {
                 if (started !== undefined || window.sweep) {
                     let pixel;
@@ -155,20 +164,27 @@ async function run() {
         await page.waitForTimeout(400);
         if (process.env.SWEEP==='1') {
             await page.mouse.down();
-            await page.evaluate(()=>{window.sweep={changes:0,start:performance.now()};});
-            const start=performance.now();
+            const session=await page.context().newCDPSession(page);
+            await page.evaluate(()=>{window.sweep={changes:0,inputEvents:0,start:performance.now()};});
+            const start=performance.now(), pending=new Set();
             let sent=0;
-            while(performance.now()-start<5000) {
-                const target=points[(++sent*3)%8];
-                await page.mouse.move(target.x,target.y);
-                const delay=start+sent*1000/60-performance.now();
+            for (let slot=0;slot<300;++slot) {
+                const delay=start+slot*1000/60-performance.now();
                 if(delay>0) await new Promise(resolve=>setTimeout(resolve,delay));
+                if(pending.size>=8) continue;
+                const target=points[(++sent*3)%8];
+                const delivery=session.send('Input.dispatchMouseEvent',
+                    {type:'mouseMoved',x:target.x,y:target.y,buttons:1,pointerType:'mouse'});
+                pending.add(delivery);
+                delivery.then(()=>pending.delete(delivery),()=>pending.delete(delivery));
             }
+            await Promise.all(pending);
+            await session.detach();
             const sweep=await page.evaluate(()=>{
-                const {start,changes}=window.sweep;
+                const {start,changes,inputEvents}=window.sweep;
                 window.sweep=null;
                 const seconds=(performance.now()-start)/1000;
-                return {seconds,distinctUpdates:changes,visibleFps:changes/seconds};
+                return {seconds,browserInputEvents:inputEvents,distinctUpdates:changes,visibleFps:changes/seconds};
             });
             await page.mouse.up();
             console.log(JSON.stringify({...sweep,sent,inputFps:sent/sweep.seconds}));
