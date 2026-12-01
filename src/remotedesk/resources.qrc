@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>res/html/index.html</file>
+        <file>res/gnome-display-scale.py</file>
         <file>res/html/login.html</file>
         <file>res/html/user-management.html</file>
         <file>res/html/shell.html</file>

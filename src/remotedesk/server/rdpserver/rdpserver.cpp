@@ -5070,6 +5070,63 @@ void RDPServer::wakeMonitorIfOff(const QString& clientId, const QString& why)
     handleMonitorPower(QStringLiteral("monitor_on"), clientId);
 }
 
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+static bool hasRockchipGnomeDesktop()
+{
+    return !qEnvironmentVariableIsEmpty("QTRD_RK_CAPTURE_SOCKET")
+        && InputManager::desktopSessionIsWayland()
+        && QString::fromLocal8Bit(qgetenv("XDG_CURRENT_DESKTOP")).split(':').contains("GNOME", Qt::CaseInsensitive);
+}
+
+void RDPServer::requestGnomeScale(const QString& clientId, int percent)
+{
+    if (!hasRockchipGnomeDesktop() || !authManager_->validateSession(wsServer_->clientToken(clientId)))
+        return;
+    if (gnomeScaleBusy_) {
+        // Reads share the next broadcast. Apply the latest click after the in-flight operation.
+        if (percent) nextGnomeScale_ = qMakePair(clientId, percent);
+        return;
+    }
+    QFile script(QStringLiteral(":/res/gnome-display-scale.py"));
+    if (!script.open(QIODevice::ReadOnly)) {
+        wsServer_->sendJson(clientId, {{"type","error"},{"message",QStringLiteral("桌面缩放组件未安装")}});
+        return;
+    }
+    QStringList args = {"-I", "-c", QString::fromUtf8(script.readAll())};
+    if (percent)
+        args << QString::number(percent);
+    auto *process = new QProcess(this);
+    gnomeScaleBusy_ = true;
+    auto finish = [this, process, clientId, percent]() {
+        gnomeScaleBusy_ = false;
+        QJsonObject state = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        process->deleteLater();
+        if (!state.contains("current")) {
+            const QString reason = state.value("error").toString(
+                QStringLiteral("无法读取 GNOME 显示设置，请检查桌面会话及 python3-gi"));
+            if (percent) wsServer_->sendJson(clientId, {{"type","error"},{"message",reason}});
+            state["error"] = reason;
+        }
+        if (!percent || state.contains("current")) {
+            state["type"] = "gnome_scale_state";
+            wsServer_->broadcastJson(state);
+        }
+        const auto next = nextGnomeScale_;
+        nextGnomeScale_ = {};
+        if (next.second) requestGnomeScale(next.first, next.second);
+        else if (percent && !state.contains("current")) requestGnomeScale(clientId);
+    };
+    connect(process, QOverload<int,QProcess::ExitStatus>::of(&QProcess::finished), this, finish);
+    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) finish();
+    });
+    QTimer::singleShot(10000, process, [process] {
+        if (process->state() != QProcess::NotRunning) process->kill();
+    });
+    process->start(QStringLiteral("/usr/bin/python3"), args);
+}
+#endif
+
 void RDPServer::onClientConnected(const QString& clientId)
 {
     // Validate auth token
@@ -5151,6 +5208,7 @@ void RDPServer::onClientConnected(const QString& clientId)
         cfg["type"] = "server_config";
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
         cfg["localWebCursor"] = localWebCursor_;
+        cfg["gnomeDesktopScale"] = hasRockchipGnomeDesktop();
 #if defined(USE_FFMPEG) && defined(USE_WEBRTC)
         if (!qEnvironmentVariableIsEmpty("QTRD_RK_CAPTURE_SOCKET"))
             cfg["desktopUpdates"] = true;
@@ -5627,6 +5685,18 @@ void RDPServer::onInputReceived(const QString& clientId, const QJsonObject& inpu
 {
     // config 和 set_resolution 需要在 service mode 转发前先本地处理
     QString type = input["type"].toString();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    if (type == QLatin1String("get_gnome_scale") || type == QLatin1String("set_gnome_scale")) {
+        const bool change = type == QLatin1String("set_gnome_scale");
+        const int percent = input.value("percent").toInt();
+        if (change && percent <= 0) {
+            wsServer_->sendJson(clientId, {{"type","error"},{"message",QStringLiteral("无效的桌面缩放比例")}});
+        } else {
+            requestGnomeScale(clientId, change ? percent : 0);
+        }
+        return;
+    }
+#endif
 #if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
     if (type == QLatin1String("desktop_updates")) {
         requestRockchipUpdates(clientId, input["generation"].toInt(), input["enabled"].toBool());

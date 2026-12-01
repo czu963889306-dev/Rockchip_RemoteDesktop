@@ -321,6 +321,7 @@
             flex-direction: column;
             gap: 6px;
         }
+        .dropdown-section[hidden] { display: none; }
 
         .dropdown-title {
             color: #888;
@@ -1022,10 +1023,15 @@
                 <button data-value="25">25%</button>
             </div>
         </div>
-        <div class="dropdown-section">
+        <div class="dropdown-section" id="device-resolution-section">
             <div class="dropdown-title">远端缩放</div>
             <div class="dropdown-note">按物理分辨率等比例缩放，非实际改变设备分辨率</div>
             <div class="dropdown-options" id="resolution-options" data-key="resolution"></div>
+        </div>
+        <div class="dropdown-section" id="gnome-scale-section" hidden>
+            <div class="dropdown-title">远端桌面缩放</div>
+            <div class="dropdown-note" id="gnome-scale-note">正在读取 GNOME 显示设置…</div>
+            <div class="dropdown-options" id="gnome-scale-options" data-key="gnomeScale"></div>
         </div>
         <div class="dropdown-section">
             <div class="dropdown-title">屏幕</div>
@@ -3480,6 +3486,12 @@
                     if (msg.generation === desktopUpdates.generation) desktopUpdates.controller?.abort();
                     break;
                 case 'server_config':
+                    if ('gnomeDesktopScale' in msg) {
+                        document.getElementById('device-resolution-section').hidden = msg.gnomeDesktopScale;
+                        document.getElementById('gnome-scale-section').hidden = !msg.gnomeDesktopScale;
+                        if (msg.gnomeDesktopScale && document.getElementById('config-dropdown').classList.contains('open'))
+                            send({type: 'get_gnome_scale'});
+                    }
                     if ('desktopUpdates' in msg) desktopUpdates.available = !!msg.desktopUpdates;
                     if ('localWebCursor' in msg) state.localWebCursor = !!msg.localWebCursor;
                     // 服务端自 A9 起下发的是**档位名**（high/medium/low/verylow），
@@ -3525,6 +3537,21 @@
                     updateDropdownActive();
                     updateQualityLabel();
                     break;
+                case 'gnome_scale_state': {
+                    const options = document.getElementById('gnome-scale-options');
+                    options.replaceChildren();
+                    state.currentConfig.gnomeScale = msg.current;
+                    for (const percent of msg.options || []) {
+                        const btn = document.createElement('button');
+                        btn.dataset.value = String(percent);
+                        btn.textContent = percent + '%';
+                        options.appendChild(btn);
+                    }
+                    document.getElementById('gnome-scale-note').textContent = msg.error ||
+                        '调整当前 GNOME 会话的文字、图标和窗口。网页与 HDMI 同步显示。';
+                    updateDropdownActive();
+                    break;
+                }
                 case 'config_adapted':
                     // [N7] 慢机自适应：服务端把 helper 实测降档后的生效参数广播过来，
                     // 让下拉框/画质标签显示"实际生效"值而不是用户选的默认值。
@@ -5006,7 +5033,10 @@
             ov.classList.toggle('open', open);
             // 打开时刷新一次高亮：剪贴板同步等纯前端设置在别处（弹窗）被改过、
             // 或服务端 config 尚未回执时，按钮高亮可能过期。
-            if (open) updateDropdownActive();
+            if (open) {
+                updateDropdownActive();
+                if (!document.getElementById('gnome-scale-section').hidden) send({type: 'get_gnome_scale'});
+            }
         }
 
         // 计算机名称（页面标题）。服务端把名字烤进 index.html 的 <title>，
@@ -5160,6 +5190,8 @@
                 state.currentConfig.scale = newScale;
                 send({ type: 'config', scale: newScale });
                 buildResolutionOptions();
+            } else if (key === 'gnomeScale') {
+                send({type: 'set_gnome_scale', percent: Number(val)});
             } else if (key === 'resolution') {
                 const parts = val.split('x');
                 const resW = parseInt(parts[0]), resH = parseInt(parts[1]);

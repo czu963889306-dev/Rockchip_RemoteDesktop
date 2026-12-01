@@ -776,6 +776,9 @@ private:
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     bool localWebCursor_ = qEnvironmentVariableIntValue("QTRD_LOCAL_WEB_CURSOR") == 1;
     QString webPointerClient_;
+    bool gnomeScaleBusy_ = false;
+    QPair<QString, int> nextGnomeScale_;
+    void requestGnomeScale(const QString& clientId, int percent = 0);
     void releaseWebPointer(const QString& clientId);
     enum class InhibitBackend { None, SessionManager, ScreenSaver, Login1 };
     InhibitBackend sleepInhibitBackend_ = InhibitBackend::None;

@@ -14,6 +14,8 @@
 
 部署时应为目标主机生成自己的 TLS 证书和密钥，并配置网页登录账号及局域网访问范围。当前服务从 `/etc/qtremotedesktop/tls.crt` 和 `/etc/qtremotedesktop/tls.key` 加载证书与密钥。
 
+在瑞芯微 GNOME Wayland 会话中，打开网页的「画质 → 远端桌面缩放」，可以调整共享桌面的文字、图标和窗口大小。按钮列出当前活动显示模式支持的比例。此功能使用桌面用户的会话总线和系统 Python 的 `python3-gi`，适用于单个逻辑显示器。比例在当前 GNOME 会话中生效，重新连接网页也会读回实际值。[GNOME 显示配置接口](https://github.com/GNOME/mutter/blob/42.9/data/dbus-interfaces/org.gnome.Mutter.DisplayConfig.xml)
+
 ## 显示设备探测
 
 在目标板安装 C/C++ 编译器、pkg-config、libdrm-dev 和 libjpeg-turbo 开发包后，运行 `make -C deploy/rockchip/codec install` 安装探测程序和采集脚本。外部 FFmpeg 和与目标内核兼容的 MPP/RGA 库放在同一安装目录。服务模板中的用户名和 socket 组应对应目标系统的桌面用户。
