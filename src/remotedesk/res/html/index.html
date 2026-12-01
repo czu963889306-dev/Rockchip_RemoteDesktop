@@ -1463,7 +1463,7 @@
                 const quality = metadata ? null : video.getVideoPlaybackQuality?.();
                 const presented = metadata?.presentedFrames ?? (quality
                     ? quality.totalVideoFrames - quality.droppedVideoFrames : null);
-                if (presented !== null && lastPresented !== null)
+                if (presented !== null && lastPresented !== null && desktopUpdates.canvas.hidden)
                     updateFps(Math.max(0, presented - lastPresented));
                 lastPresented = presented;
                 if (hasRvfc) fpsHandle = video.requestVideoFrameCallback(countFrames);
@@ -1541,14 +1541,7 @@
         const desktopUpdates = {
             available: false, controller: null, sink: null, generation: 0, retryAfter: 0, failures: 0, paintPending: false,
             canvas: document.getElementById('rk-updates'),
-            showVideo() {
-                if (this.canvas.hidden) return;
-                this.canvas.hidden = true;
-                if (webrtcState.active && webrtcState.videoEl.srcObject) {
-                    webrtcState.videoEl.style.display = 'block';
-                    webrtcState.videoEl.play().catch(() => {});
-                }
-            },
+            contextLost: false,
             stop() {
                 if (this.controller) {
                     this.controller.abort();
@@ -1556,7 +1549,7 @@
                 }
                 this.sink = null;
                 this.controller = null;
-                this.showVideo();
+                this.canvas.hidden = true;
             },
             receive(data) {
                 if (!this.sink || data.length < 5 ||
@@ -1565,7 +1558,7 @@
                 this.sink.enqueue(data.subarray(5));
             },
             async start() {
-                if (!this.available || this.controller || !webrtcState.active || document.hidden ||
+                if (!this.available || this.controller || this.contextLost || !webrtcState.active || document.hidden ||
                     Date.now() < this.retryAfter || !window.createImageBitmap || !window.ReadableStream) return;
                 const controller = new AbortController();
                 this.controller = controller;
@@ -1604,7 +1597,9 @@
                         }
                         return bytes;
                     }
-                    const ctx = canvas.getContext('2d', {alpha: false, desynchronized: true, willReadFrequently: true});
+                    // A cleared overlay must reveal the playing video underneath.
+                    const ctx = canvas.getContext('2d', {alpha: true, willReadFrequently: true});
+                    if (!ctx || ctx.isContextLost?.()) throw Error('desktop canvas unavailable');
                     while (this.controller === controller && !controller.signal.aborted) {
                         const header = await read(32);
                         const view = new DataView(header.buffer, header.byteOffset, 32);
@@ -1614,7 +1609,7 @@
                             len > 4 * width * height || type > 4) throw Error('invalid desktop update');
                         if (type === 2 || type === 4) {
                             if (len) throw Error('invalid desktop signal');
-                            if (type === 2) this.showVideo();
+                            if (type === 2) canvas.hidden = true;
                             continue;
                         }
                         if (!w || !h || x + w > width || y + h > height) throw Error('invalid desktop rectangle');
@@ -1654,8 +1649,6 @@
                         if (canvas.hidden) {
                             this.failures = 0;
                             canvas.hidden = false;
-                            webrtcState.videoEl.style.display = 'none';
-                            webrtcState.videoEl.pause();
                         }
                         if (!this.paintPending) {
                             this.paintPending = true;
@@ -1676,6 +1669,14 @@
                 }
             }
         };
+        desktopUpdates.canvas.addEventListener('contextlost', () => {
+            desktopUpdates.contextLost = true;
+            desktopUpdates.stop();
+        });
+        desktopUpdates.canvas.addEventListener('contextrestored', () => {
+            desktopUpdates.contextLost = false;
+            desktopUpdates.start();
+        });
         setInterval(() => desktopUpdates.start(), 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) desktopUpdates.stop();

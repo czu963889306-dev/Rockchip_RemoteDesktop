@@ -45,6 +45,47 @@ async function measureMotion() {
     });
 }
 
+async function checkCanvasRecovery(page) {
+    const overlay = page.locator('#rk-updates');
+    const viewport = page.viewportSize();
+    const clip = {x: Math.floor(viewport.width / 2) - 160, y: Math.floor(viewport.height / 2) - 90,
+        width: 320, height: 180};
+    async function visiblePixels() {
+        const png = await page.screenshot({clip});
+        return page.evaluate(async encoded => {
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + encoded;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 18;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, 32, 18);
+            const {data} = ctx.getImageData(0, 0, 32, 18);
+            let count = 0;
+            for (let i = 0; i < data.length; i += 4)
+                if (Math.max(data[i], data[i+1], data[i+2]) > 25) ++count;
+            return count;
+        }, png.toString('base64'));
+    }
+    await overlay.waitFor({state: 'visible'});
+    const baseline = await visiblePixels();
+    if (baseline < 64) throw Error('复测前请让桌面中心显示一块明亮的静止区域');
+    const frames = await page.locator('#webrtc-video').evaluate(v => v.getVideoPlaybackQuality().totalVideoFrames);
+    await overlay.dispatchEvent('contextlost');
+    await overlay.waitFor({state: 'hidden'});
+    await page.waitForFunction(n => {
+        const v = document.getElementById('webrtc-video');
+        return !v.paused && v.getVideoPlaybackQuality().totalVideoFrames > n + 1;
+    }, frames);
+    const video = await visiblePixels();
+    await overlay.dispatchEvent('contextrestored');
+    await overlay.waitFor({state: 'visible'});
+    const restored = await visiblePixels();
+    if (Math.min(video, restored) < baseline / 2) throw Error('切换时网页桌面变黑');
+    return {baseline, video, restored};
+}
+
 async function run() {
     const [url, user, passwordFile] = process.argv.slice(2);
     if (!url || !user || !passwordFile || !process.env.CHROMIUM)
@@ -63,6 +104,10 @@ async function run() {
         await page.locator('#username').fill(user);
         await page.locator('#password').fill(fs.readFileSync(passwordFile,'utf8').trim());
         await page.locator('#login-btn').click();
+        if (process.env.RECOVERY === '1') {
+            console.log(JSON.stringify(await checkCanvasRecovery(page)));
+            return;
+        }
         if(process.env.MOTION==='1') {
             await page.waitForFunction(()=>document.getElementById('webrtc-video')?.srcObject);
             const motion=await page.evaluate(measureMotion);

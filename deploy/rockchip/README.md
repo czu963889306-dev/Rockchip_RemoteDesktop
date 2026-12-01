@@ -56,6 +56,8 @@ c++ -O2 -fPIC deploy/rockchip/tests/motion.cpp -o /tmp/rd-motion $(pkg-config --
 QT_QPA_PLATFORM=wayland /tmp/rd-motion
 ```
 
+复测画布切换时，保留一个网页查看者，让桌面中心显示明亮的静止画面，然后用上面的浏览器命令加上 `RECOVERY=1`。这个测试无需 GTK 测试窗口。它模拟局部更新画布失效和恢复，检查底层视频继续解码，并从浏览器实际截图对比切换前后的可见像素。
+
 ## RK3576 实测
 
 2026-12-01 的板卡使用 GNOME Wayland、3840×2160 HDMI 输出，网页为 1920×1080，H.264 配置为 60 FPS。以下各行都在同板 Chromium 中通过局域网地址登录，分别执行 100 次真实鼠标动作，所有动作都观察到了对应的 GTK 像素变化。延迟从浏览器收到鼠标事件计到网页绘制后的采样。P95 使用最近秩法。
