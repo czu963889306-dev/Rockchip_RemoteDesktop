@@ -1,0 +1,150 @@
+# 编译输出和构建目录
+# 仅忽略名为 build 的目录（含任意层级，如第三方源码内的 build/），
+# 不再用 */*build*/*（会误伤 linux_build_script / windows_build_script 等
+# 目录名含 build 的构建脚本）。顶层 build/ 与 build_output/ 由下方 build*/ 覆盖。
+**/build/
+*/bin/*
+*/dist/*
+build*/
+build_output/
+bin/
+bin64/
+dist/
+dist64/
+
+# FFmpeg 源码树内的 install/ 是某次本地构建的安装产物（头文件+pkgconfig），
+# 构建实际用的是 build_output*/ffmpeg_install-*，源码随仓库提供，产物不入库
+src/remotedesk/thridparty/ffmpeg/install/
+
+# 第三方源码自带的 build/ 是源码（makefile/cmake/gyp 脚本），不是构建产物；
+# 缺了它们，全新 clone 与 CI 上 openh264 / mpp / breakpad 直接编不出来。
+!src/remotedesk/thridparty/breakpad/src/build/
+!src/remotedesk/thridparty/mpp/build/
+!src/remotedesk/thridparty/third_party_src/openh264/build/
+
+# Qt 临时文件
+*.user
+*.autosave
+*.pro.user
+*.pro.user.*
+
+# 编译器临时文件
+*.o
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.ncb
+*.idb
+*.ipch
+*.suo
+*.sdf
+*.opensdf
+*.vcxproj.filters
+*.vcxproj.user
+
+# 动态库和可执行文件
+*.dll
+*.exe
+*.so
+*.so.*
+*.dylib
+*.app
+
+# FFmpeg 二进制文件(库文件和 DLL),但保留头文件(include)
+src/remotedesk/thridparty/ffmpeg/windows/bin/
+src/remotedesk/thridparty/ffmpeg/windows/lib/
+src/remotedesk/thridparty/ffmpeg/windows/include/
+src/remotedesk/thridparty/ffmpeg/windows/doc/
+src/remotedesk/thridparty/ffmpeg/windows/presets/
+src/remotedesk/thridparty/ffmpeg/linux/bin/
+src/remotedesk/thridparty/ffmpeg/linux/lib/
+src/remotedesk/thridparty/ffmpeg/linux/doc/
+src/remotedesk/thridparty/ffmpeg/linux/man/
+src/remotedesk/thridparty/ffmpeg/linux/presets/
+
+# 文档文件
+*.txt
+!CMakeLists.txt
+!**/CMakeLists.txt
+*.md.bak
+
+# 压缩文件
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+# OpenSSL 1.0.2u 源码包：Linux 构建的硬依赖（missing 即 CMake FATAL_ERROR），必须入库
+!src/remotedesk/thridparty/third_party_src/openssl/openssl-1.0.2u.tar.gz
+
+# 数据库文件
+*.db
+*.sqlite
+*.sqlite3
+
+# Node.js
+*/node_modules/*
+
+# IDE 配置文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 日志文件
+*.log
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 代理/调试工具的临时工作目录（脚本、抓包、构建试验，不进仓库）
+.workbuddy/
+.playwright-cli/
+
+# Windows 32 位 + FFmpeg 6.1.2 的收口重建产物目录（目录保留复用，内容不入库）
+/bin_win7_612/
+
+# 运行日志（bin/ 本身已忽略，这里显式列出便于理解）
+/bin/logs/
+
+# 仓库根的一次性诊断/验证脚本与落盘快照
+/_diag_*
+/_served_index.html
+/_vercheck*.sh
+/_locate_logs.sh
+
+# 临时测试与草稿目录
+/_ime_test/
+/_dev/
+
+# 阶段验收截图（数量多，不入库；仅 docs/android/ 下精选的 6 张入库）
+/phase3_evidence/
+/phase4_evidence/
+
+# 本地第三方参考/实验代码（QtScrcpy），不入库
+/src/QtScrcpy/
+
+# Qoder RepoWiki 自动生成的文档缓存（可随时重建，不需要入库）
+/.qoder/
+
+# ── 构建产物与本地取证文件（追加）─────────────────────────────
+# 32 位双目标包目录。bin_win7_612 已单列，bin_xp_348 目前漏掉：
+# 里面的 QtRemoteDesktop.exe.debug（1.4 MB 调试符号）会出现在 git status。
+# 用 /bin_*/ 统一覆盖，不写成 /bin_xp_348/，以后再加 bin_* 包不用改规则。
+/bin_*/
+
+# 崩溃转储：忽略本地产生的 dump。
+# breakpad 自带的 48 个 .dmp 是已跟踪测试样本，用否定规则显式保留；
+# 新增样本仍可用 git add -f 强制加入。
+*.dmp
+!src/remotedesk/thridparty/breakpad/src/processor/testdata/*.dmp
+
+# 静态库与调试符号：仓库当前没有已跟踪的 .a/.lib/.debug。
+# 构建产物散落到源码目录（如误跑 make install）时不该被提交。
+*.a
+*.lib
+*.debug

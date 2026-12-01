@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>远程桌面 - Shell</title>
+    <link rel="stylesheet" href="/vendor/xterm.css" />
+    <style>
+        /* ====== 样式完全保留（与之前一致） ====== */
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html, body { height:100%; overflow:hidden; }
+        body { background:#1a1a1a; color:#eee; font-family:'Consolas','Courier New',monospace; position:relative; }
+        #toolbar { position:fixed; top:0; left:50%; transform:translateX(-50%) translateY(0); display:flex; flex-wrap:nowrap; justify-content:center; gap:2px; z-index:4000; background:rgba(30,30,30,0.92); border-radius:0 0 10px 10px; padding:6px 10px; transition:transform 0.3s cubic-bezier(0.4,0,0.2,1); box-shadow:0 2px 12px rgba(0,0,0,0.4); backdrop-filter:blur(8px); max-width:100vw; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        #toolbar.hidden { transform:translateX(-50%) translateY(-100%); }
+        #toolbar-trigger { position:fixed; top:0; left:0; right:0; height:6px; z-index:3999; }
+        #btn-pin { background:none; border:none; color:#aaa; cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; transition:color 0.15s; }
+        #btn-pin:hover { color:#fff; }
+        #btn-pin.pinned { color:#4a9eff; }
+        .btn { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#eee; padding:6px 14px; border-radius:6px; cursor:pointer; font-size:13px; transition:all 0.15s; white-space:nowrap; display:flex; align-items:center; gap:6px; text-decoration:none; }
+        @media (max-width:600px) { #toolbar { padding:4px 6px; gap:1px; } .btn { padding:4px 8px; font-size:11px; } .btn .shortcut, .btn .btn-text { display:none; } #btn-pin { font-size:12px; padding:1px 4px; } }
+        .btn:hover { background:rgba(255,255,255,0.18); color:#fff; }
+        .btn.active { background:rgba(0,102,204,0.6); border-color:rgba(0,102,204,0.8); }
+        .btn .shortcut { font-size:10px; color:rgba(255,255,255,0.4); background:rgba(255,255,255,0.08); padding:1px 5px; border-radius:3px; font-family:monospace; }
+        #config-dropdown { display:none; position:fixed; top:44px; left:50%; transform:translateX(-50%); background:rgba(30,30,30,0.97); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:14px 18px; z-index:1001; box-shadow:0 8px 32px rgba(0,0,0,0.6); backdrop-filter:blur(12px); gap:12px; flex-direction:column; min-width:320px; }
+        #config-dropdown.open { display:flex; }
+        .dropdown-section { display:flex; flex-direction:column; gap:6px; }
+        .dropdown-title { color:#888; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; }
+        .dropdown-note { color:#666; font-size:10px; margin-top:-4px; }
+        .dropdown-options { display:flex; gap:4px; flex-wrap:wrap; }
+        .dropdown-options button { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:#ccc; padding:5px 12px; border-radius:5px; cursor:pointer; font-size:12px; transition:all 0.12s; }
+        .dropdown-options button:hover { background:rgba(255,255,255,0.14); color:#fff; }
+        .dropdown-options button.active { background:rgba(0,102,204,0.5); border-color:#4a9eff; color:#fff; }
+        .dropdown-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:1000; }
+        .dropdown-overlay.open { display:block; top:44px; }
+        /* 交互式终端宿主（xterm.js 渲染区）——占满整个可视区域，工具栏悬浮其上 */
+        #term-host { position:fixed; top:0; bottom:0; left:0; right:0; background:#111; overflow:hidden; }
+        #term-host.hidden { display:none; }
+        #term-host .xterm { height:100%; width:100%; }
+        #term-host .xterm-screen { height:100%; }
+        /* one-shot 模式输出区——同样占满可视区域 */
+        #output { position:fixed; top:0; bottom:0; left:0; right:0; overflow-y:auto; padding:48px 16px 12px; font-size:13px; line-height:1.4; white-space:pre-wrap; word-break:break-all; background:#111; font-family:'Consolas','Courier New',monospace; }
+        #output.hidden { display:none; }
+        #output .stdout { color:#ccc; }
+        #output .stderr { color:#f55; }
+        #output .error { color:#f55; font-weight:bold; }
+        #output .info { color:#888; }
+        #prompt-line { position:fixed; bottom:0; left:0; right:0; z-index:100; display:none; align-items:center; padding:8px 16px; background:#222; border-top:1px solid #333; gap:8px; }
+        #prompt-line.visible { display:flex; }
+        #prompt-label { color:#4a9eff; font-size:13px; user-select:none; white-space:pre; }
+        #cmd-input { flex:1; background:#111; border:1px solid #333; border-radius:4px; padding:8px 12px; color:#eee; font-family:'Consolas','Courier New',monospace; font-size:13px; outline:none; }
+        #cmd-input:focus { border-color:#4a9eff; }
+        #cmd-input.hidden { display:none; }
+        #prompt-line button { padding:8px 16px; border:none; border-radius:4px; cursor:pointer; font-size:13px; }
+        #btn-exec { background:#4a9eff; color:#fff; }
+        #btn-exec:hover { background:#3a8eef; }
+        #btn-clear { background:#444; color:#ccc; }
+        #btn-clear:hover { background:#555; }
+        #btn-exec:disabled { opacity:0.5; cursor:default; }
+        #context-menu { display:none; position:fixed; background:#2a2a2a; border:1px solid #444; border-radius:6px; padding:4px 0; min-width:140px; z-index:9999; box-shadow:0 4px 16px rgba(0,0,0,0.5); font-family:'Consolas','Courier New',monospace; font-size:13px; }
+        #context-menu.open { display:block; }
+        #context-menu .item { padding:6px 16px; cursor:pointer; color:#ccc; display:flex; align-items:center; gap:8px; }
+        #context-menu .item:hover { background:#4a9eff; color:#fff; }
+        #context-menu .separator { height:1px; background:#444; margin:4px 8px; }
+    </style>
+</head>
+<body>
+    <div id="toolbar-trigger"></div>
+    <div id="toolbar">
+        <button id="btn-pin" title="固定工具栏">📌</button>
+        <button class="btn" id="btn-quality" onclick="toggleConfigDropdown()">
+            <span class="btn-icon">🎨</span>
+            <span class="btn-text">画质: 中</span>
+        </button>
+        <button class="btn" id="btn-files" onclick="toggleFilePanel()"><span class="btn-icon">📁</span><span class="btn-text">文件</span></button>
+        <button class="btn" id="btn-users" onclick="window.open('/admin/users','_blank')"><span class="btn-icon">👤</span><span class="btn-text">用户</span></button>
+        <a class="btn" id="btn-desktop" href="/" target="_blank"><span class="btn-icon">←</span><span class="btn-text">桌面</span></a>
+        <button class="btn" id="btn-fullscreen" onclick="toggleFullscreen()">
+            <span class="btn-icon">⛶</span>
+            <span class="btn-text">全屏</span>
+            <span class="shortcut">F11</span>
+        </button>
+    </div>
+
+    <div id="config-overlay" class="dropdown-overlay" onclick="toggleConfigDropdown()"></div>
+    <div id="config-dropdown">
+        <div class="dropdown-section">
+            <div class="dropdown-title">画质</div>
+            <div class="dropdown-options" data-key="quality">
+                <button data-value="high">高</button>
+                <button data-value="medium">中</button>
+                <button data-value="low">低</button>
+                <button data-value="verylow">极低</button>
+            </div>
+        </div>
+        <div class="dropdown-section">
+            <div class="dropdown-title">帧率 (FPS)</div>
+            <div class="dropdown-options" data-key="fps">
+                <button data-value="60">60</button>
+                <button data-value="30">30</button>
+                <button data-value="15">15</button>
+            </div>
+        </div>
+        <div class="dropdown-section">
+            <div class="dropdown-title">缩放</div>
+            <div class="dropdown-options" data-key="scale">
+                <button data-value="100">100%</button>
+                <button data-value="75">75%</button>
+                <button data-value="50">50%</button>
+                <button data-value="25">25%</button>
+            </div>
+        </div>
+        <div class="dropdown-section">
+            <div class="dropdown-title">远端缩放</div>
+            <div class="dropdown-note">按物理分辨率等比例缩放，非实际改变设备分辨率</div>
+            <div class="dropdown-options" id="resolution-options" data-key="resolution"></div>
+        </div>
+    </div>
+
+    <!-- 交互式终端（xterm.js 真实 VT 模拟，支持 vim/top 等全屏程序） -->
+    <div id="term-host" class="hidden"></div>
+
+    <div id="output"><div class="info">正在连接...</div></div>
+
+    <div id="prompt-line">
+        <span id="prompt-label">$</span>
+        <input type="text" id="cmd-input" placeholder="输入命令..." autocomplete="off" />
+        <button id="btn-exec" onclick="execCmd()">执行</button>
+        <button id="btn-clear" onclick="clearOutput()">清屏</button>
+    </div>
+
+    <div id="context-menu">
+        <div class="item" data-action="copy">📋 复制</div>
+        <div class="item" data-action="paste">📝 粘贴</div>
+        <div class="separator"></div>
+        <div class="item" data-action="selectAll">📑 全选</div>
+        <div class="item" data-action="clear">🗑️ 清屏</div>
+    </div>
+
+    <script src="/vendor/xterm.js"></script>
+    <script src="/vendor/xterm-fit.js"></script>
+    <script>
+        // ==================== 所有脚本在 DOM 加载完成后执行 ====================
+        document.addEventListener('DOMContentLoaded', function() {
+
+            // ---------- 工具栏配置 ----------
+            const QUALITY_MAP = { high:'高', medium:'中', low:'低', verylow:'极低' };
+            const state = {
+                ws: null,
+                screenWidth: 0, screenHeight: 0,
+                resolutions: [],
+                currentConfig: { quality:'medium', fps:30, scale:75, resolution:'' }
+            };
+
+            const configDropdown = document.getElementById('config-dropdown');
+            const configOverlay = document.getElementById('config-overlay');
+            const btnQuality = document.getElementById('btn-quality');
+            const resolutionOptions = document.getElementById('resolution-options');
+
+            function toggleConfigDropdown() {
+                const open = configDropdown.classList.contains('open');
+                configDropdown.classList.toggle('open', !open);
+                configOverlay.classList.toggle('open', !open);
+            }
+
+            function updateDropdownActive() {
+                const cfg = state.currentConfig;
+                document.querySelectorAll('#config-dropdown .dropdown-options').forEach(function(group) {
+                    const key = group.dataset.key;
+                    if (!key) return;
+                    const val = String(cfg[key]);
+                    group.querySelectorAll('button').forEach(function(btn) {
+                        btn.classList.toggle('active', btn.dataset.value === val);
+                    });
+                });
+            }
+
+            function updateQualityLabel() {
+                const label = QUALITY_MAP[state.currentConfig.quality] || '中';
+                const span = btnQuality.querySelector('.btn-text');
+                if (span) span.textContent = '画质: ' + label;
+            }
+
+            function onDropdownClick(e) {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                const group = btn.closest('.dropdown-options');
+                if (!group) return;
+                const key = group.dataset.key;
+                const val = btn.dataset.value;
+
+                if (key === 'quality') {
+                    state.currentConfig.quality = val;
+                    postConfig({ quality: val, fps: state.currentConfig.fps });
+                } else if (key === 'fps') {
+                    const newFps = parseInt(val);
+                    state.currentConfig.fps = newFps;
+                    postConfig({ quality: state.currentConfig.quality, fps: newFps });
+                } else if (key === 'scale') {
+                    const newScale = parseInt(val);
+                    state.currentConfig.scale = newScale;
+                    postConfig({ scale: newScale });
+                    buildResolutionOptions();
+                } else if (key === 'resolution') {
+                    const parts = val.split('x');
+                    const resW = parseInt(parts[0]), resH = parseInt(parts[1]);
+                    state.currentConfig.resolution = val;
+                    if (state.screenWidth > 0 && resW <= state.screenWidth) {
+                        state.currentConfig.scale = 100;
+                        postConfig({ width: resW, height: resH });
+                    }
+                    buildResolutionOptions();
+                }
+                updateDropdownActive();
+                updateQualityLabel();
+            }
+
+            function buildResolutionOptions() {
+                if (!resolutionOptions) return;
+                resolutionOptions.innerHTML = '';
+                let resolutions = state.resolutions;
+                if (!resolutions || resolutions.length === 0) {
+                    const sw = state.screenWidth, sh = state.screenHeight;
+                    if (!sw || !sh) return;
+                    resolutions = [
+                        { width:sw, height:sh },
+                        { width:1920, height:1080 },
+                        { width:1680, height:1050 },
+                        { width:1600, height:900 },
+                        { width:1440, height:900 },
+                        { width:1366, height:768 },
+                        { width:1280, height:720 },
+                        { width:1024, height:768 }
+                    ];
+                }
+                const nativeRes = (state.screenWidth > 0) ? state.screenWidth+'x'+state.screenHeight : '';
+                for (const res of resolutions) {
+                    const w = res.width || res.w;
+                    const h = res.height || res.h;
+                    const resolutionStr = w + 'x' + h;
+                    const btn = document.createElement('button');
+                    btn.dataset.value = resolutionStr;
+                    const isNative = (resolutionStr === nativeRes);
+                    const scalePct = nativeRes ? Math.round(w/state.screenWidth*100) : 100;
+                    btn.textContent = (isNative ? '原始 ' : '') + w + '×' + h + ' (' + scalePct + '%)';
+                    resolutionOptions.appendChild(btn);
+                }
+            }
+
+            function toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen();
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+            // [#17] 旧实现 window.open('/files')：服务端没有这条路由，点了会落到
+            // 兜底页。文件面板在桌面页，用 #files 让它打开后自动展开。
+            function toggleFilePanel() { window.open('/#files','_blank'); }
+            function send(data) {
+                if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                    state.ws.send(JSON.stringify(data));
+                }
+            }
+            // [A8] 画质/帧率/缩放/分辨率必须走 HTTP 接口，不能走终端 WebSocket：
+            // 那个连接服务端只处理"终端输入"和"粘贴文本"，配置消息会被当成乱码
+            // 静默丢弃（点了一点反应都没有）。/api/config 内部与浏览器 WS 走
+            // 完全相同的处理路径，所以这里的改动对所有在线页面立即生效。
+            async function postConfig(obj) {
+                try {
+                    const r = await fetch('/api/config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(obj)
+                    });
+                    if (!r.ok)
+                        console.warn('config rejected: HTTP ' + r.status);
+                } catch (e) {
+                    console.warn('config failed:', e);
+                }
+            }
+
+            configDropdown.addEventListener('click', onDropdownClick);
+
+            // ---------- Shell 核心 ----------
+            let history = [];
+            let historyIdx = -1;
+            let running = false;
+            let cwd = '';
+            let mode = 'connecting';       // 'connecting' | 'interactive' | 'oneshot'
+            let ws = null;
+            let term = null;
+            let interactiveStarted = false;
+            let reconnectTimer = null;
+            let reconnectDelay = 1000;
+
+            const termHost = document.getElementById('term-host');
+            const output = document.getElementById('output');
+            const input = document.getElementById('cmd-input');
+            const btnExec = document.getElementById('btn-exec');
+            const btnClear = document.getElementById('btn-clear');
+            const promptLabel = document.getElementById('prompt-label');
+            const ctxMenu = document.getElementById('context-menu');
+
+            // ----- 模式切换 -----
+            function setMode(m) {
+                mode = m;
+                if (m === 'interactive') {
+                    termHost.classList.remove('hidden');
+                    output.classList.add('hidden');
+                    promptLine().classList.remove('visible');
+                } else {
+                    termHost.classList.add('hidden');
+                    output.classList.remove('hidden');
+                    if (m === 'oneshot') {
+                        promptLine().classList.add('visible');
+                        input.style.display = '';
+                        btnExec.style.display = '';
+                    } else {
+                        promptLine().classList.remove('visible');
+                    }
+                }
+            }
+            function promptLine() { return document.getElementById('prompt-line'); }
+
+            // ----- 辅助函数 -----
+            function appendOutput(text, className) {
+                const div = document.createElement('div');
+                div.className = className || 'stdout';
+                div.textContent = text;
+                output.appendChild(div);
+                output.scrollTop = output.scrollHeight;
+            }
+
+            function clearOutput() {
+                output.innerHTML = '';
+                if (term && mode === 'interactive') {
+                    term.clear();
+                }
+            }
+
+            function updatePrompt(newCwd) {
+                if (newCwd) cwd = newCwd;
+                promptLabel.textContent = cwd ? cwd + ' $' : '$';
+            }
+
+            // ----- WebSocket 发送（Base64） -----
+            function strToBase64(str) {
+                let binary = '';
+                for (let i=0; i<str.length; i++) {
+                    let code = str.charCodeAt(i);
+                    if (code < 0x80) binary += String.fromCharCode(code);
+                    else if (code < 0x800) {
+                        binary += String.fromCharCode(0xC0 | (code>>6));
+                        binary += String.fromCharCode(0x80 | (code & 0x3F));
+                    } else if (code < 0xD800 || code > 0xDBFF) {
+                        binary += String.fromCharCode(0xE0 | (code>>12));
+                        binary += String.fromCharCode(0x80 | ((code>>6)&0x3F));
+                        binary += String.fromCharCode(0x80 | (code&0x3F));
+                    } else if (i + 1 < str.length) {
+                        i++;
+                        code = 0x10000 + ((code-0xD800)<<10) + (str.charCodeAt(i)-0xDC00);
+                        binary += String.fromCharCode(0xF0 | (code>>18));
+                        binary += String.fromCharCode(0x80 | ((code>>12)&0x3F));
+                        binary += String.fromCharCode(0x80 | ((code>>6)&0x3F));
+                        binary += String.fromCharCode(0x80 | (code&0x3F));
+                    }
+                }
+                return btoa(binary);
+            }
+
+            function wsSend(data) {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type:'input', data:strToBase64(data) }));
+                }
+            }
+
+            // ----- xterm.js 终端 -----
+            // Windows 下 cmd 走匿名管道无回显，需按服务端 config 通知做前端本地回显
+            let localEcho = false;
+            let echoBuf = '';
+            function echoLocal(d) {
+                if (!localEcho || !term) return;
+                if (d === '\r' || d === '\n') {
+                    term.write('\r\n');
+                    echoBuf = '';
+                } else if (d === '\x7f' || d === '\b') {
+                    if (echoBuf.length > 0) {
+                        echoBuf = echoBuf.slice(0, -1);
+                        term.write('\b \b');
+                    }
+                } else if (d.charAt(0) === '\x1b') {
+                    // 转义序列（方向键等）不做本地回显
+                } else {
+                    term.write(d);
+                    echoBuf += d;
+                }
+            }
+
+            function createTerminal() {
+                if (term) { try { term.dispose(); } catch(_) {}
+                    term = null;
+                }
+                const TerminalCtor = (typeof Terminal === 'function') ? Terminal : (Terminal && Terminal.Terminal);
+
+                if (typeof TerminalCtor !== 'function') {
+                    appendOutput('xterm.js 加载失败，切换到 one-shot 模式', 'error');
+                    setMode('oneshot');
+                    return null;
+                }
+
+                term = new TerminalCtor({
+                    cursorBlink: true,
+                    fontFamily: "'Consolas','Courier New',monospace",
+                    fontSize: 14,
+                    lineHeight: 1.35,
+                    scrollback: 200000,
+                    convertEol: false,
+                    allowProposedApi: true,
+                    theme: { background:'#111111', foreground:'#cccccc', cursor:'#4a9eff', cursorAccent:'#111111', selection:'#4a9eff55' }
+                });
+
+                termHost.innerHTML = '';
+                term.open(termHost);
+                window.__term = term; // 调试用
+
+                // 用户输入 → 服务端
+                term.onData(function(d) { echoLocal(d); wsSend(d); });
+                // 终端尺寸变化 → 服务端 PTY
+                term.onResize(function(size) { sendResize(size.cols || term.cols, size.rows || term.rows); });
+
+                term.writeln('\x1b[90m交互式 Shell (PTY) — 支持 vim/top/su/ssh 等命令\x1b[0m');
+                term.focus();
+
+                // 等布局稳定后重新适配并下发尺寸
+                requestAnimationFrame(function() {
+                    fitTerm();
+                    sendResize(term.cols, term.rows);
+                    watchHostSize();
+                });
+                // 字体加载完成后再次校准（字体未就绪时字符尺寸不准，列数会算错）
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(function() {
+                        fitTerm();
+                        sendResize(term.cols, term.rows);
+                    });
+                }
+                return term;
+            }
+
+            // 自适应终端尺寸：按宿主容器实际可用宽高与字符格尺寸计算 cols/rows。
+            // 不用 xterm-fit addon（与 xterm 5.x 的 dimensions API 不匹配，fit 会静默失效）。
+            function fitTerm() {
+                if (!term || !term.element) return;
+                const host = term.element.parentElement;
+                if (!host) return;
+                const availableW = host.clientWidth;
+                const availableH = host.clientHeight;
+                if (!availableW || !availableH) return;
+
+                let cellW = 0, cellH = 0;
+                // xterm 5.x: 私有但稳定的渲染尺寸
+                try {
+                    const dims = term._core && term._core._renderService
+                        ? term._core._renderService.dimensions : null;
+                    if (dims) {
+                        cellW = dims.actualCellWidth || dims.css.cell.width || 0;
+                        cellH = dims.actualCellHeight || dims.css.cell.height || 0;
+                    }
+                } catch(_) {}
+
+                // 若内部尺寸拿不到，退化为 DOM 实测：
+                // 在一个宽行后读取单行/单格的实际像素。xterm 每行是独立 div，
+                // 行高即 cellH；cellW 用 canvas 宽度/cols 反推。
+                if (!cellW || !cellH) {
+                    try {
+                        const rowsEl = term.element.querySelector('.xterm-rows');
+                        const screenEl = term.element.querySelector('.xterm-screen');
+                        const canvasEl = term.element.querySelector('.xterm-canvas');
+                        if (rowsEl && rowsEl.firstElementChild) {
+                            cellH = rowsEl.firstElementChild.clientHeight;
+                        }
+                        if (screenEl && canvasEl && canvasEl.width && term.cols) {
+                            cellW = canvasEl.width / term.cols;
+                        }
+                    } catch(_) {}
+                }
+                if (!cellW || !cellH) return;
+
+                // 滚动条宽度
+                let scrollW = 0;
+                try {
+                    const vp = term.element.querySelector('.xterm-viewport');
+                    if (vp) scrollW = vp.offsetWidth - vp.clientWidth;
+                } catch(_) {}
+                const usableW = availableW - scrollW;
+
+                const cols = Math.max(2, Math.floor(usableW / cellW));
+                const rows = Math.max(1, Math.floor(availableH / cellH));
+                if (cols !== term.cols || rows !== term.rows) {
+                    term.resize(cols, rows);
+                }
+            }
+
+            function sendResize(cols, rows) {
+                if (!ws || ws.readyState !== WebSocket.OPEN) return;
+                if (!cols || !rows) return;
+                ws.send(JSON.stringify({
+                    type:'resize',
+                    cols: Math.max(cols, 40),
+                    rows: Math.max(rows, 10)
+                }));
+            }
+
+            function syncTerminalSize() {
+                if (!term) return;
+                fitTerm();
+                sendResize(term.cols, term.rows);
+            }
+
+            // 监听宿主尺寸变化（工具栏显隐/全屏/缩放），自动重新适配
+            let hostObserver = null;
+            function watchHostSize() {
+                if (!termHost || !term) return;
+                try {
+                    if (hostObserver) hostObserver.disconnect();
+                    hostObserver = new ResizeObserver(function() { syncTerminalSize(); });
+                    hostObserver.observe(termHost);
+                } catch(_) {}
+            }
+
+            // ----- WebSocket 连接 -----
+                        function getCookie(name) {
+                const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+                return m ? decodeURIComponent(m[1]) : '';
+            }
+            function tryConnectWS() {
+                const loc = window.location;
+                const httpPort = parseInt(loc.port) || (loc.protocol === 'https:' ? 443 : 80);
+                const wsPort = httpPort + 1;
+                const proto = loc.protocol === 'https:' ? 'wss://' : 'ws://';
+                                const sessionToken = getCookie('session') || '';
+                const url = proto + loc.hostname + ':' + wsPort + '/api/shell/ws' + (sessionToken ? '?token=' + encodeURIComponent(sessionToken) : '');
+
+                ws = new WebSocket(url);
+                ws.binaryType = 'arraybuffer';
+                const myWs = ws;
+                let opened = false;
+                let fallbackTimer = null;
+
+                ws.onopen = function() {
+                    opened = true;
+                    reconnectDelay = 1000;
+                    // 连上了就撤掉 8s 降级定时器，避免它把正常会话降成 one-shot
+                    if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+                    state.ws = ws;
+                    setMode('interactive');
+                    interactiveStarted = true;
+                    // 重连时复用已有终端（createTerminal 会 dispose 并清空
+                    // scrollback），只重新校准尺寸。
+                    if (!term) {
+                        if (createTerminal()) syncTerminalSize();
+                    } else {
+                        term.focus();
+                        syncTerminalSize();
+                    }
+                };
+
+                ws.onmessage = function(e) {
+                    if (typeof e.data === 'string') {
+                        if (e.data.charAt(0) === '{') {
+                            try {
+                                const cfg = JSON.parse(e.data);
+                                if (cfg.type === 'config') {
+                                    // 服务端通知：Windows 无远程回显，需要在本地回显
+                                    localEcho = !!cfg.localEcho;
+                                    return;
+                                }
+                            } catch(_) {}
+                            return;
+                        }
+                        // 兼容文本消息
+                        if (term) term.write(e.data);
+                    } else if (e.data instanceof ArrayBuffer) {
+                        // PTY 输出为二进制帧，直接交给 xterm 渲染（避免 UTF-8 分帧乱码）
+                        if (term) term.write(new Uint8Array(e.data));
+                    }
+                };
+
+                ws.onclose = function(ev) {
+                    if (state.ws === myWs) state.ws = null;
+                    if (ws === myWs) ws = null;
+                    // 1008 = 服务端策略性拒绝：交互式 Shell 超过 8 条、非回环访问等。
+                    // 这类拒绝重连多少次都一样，继续退避重试只会让用户以为在恢复。
+                    // 直接提示原因并落到 one-shot 模式（只读命令行仍可用）。
+                    if (ev && ev.code === 1008) {
+                        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+                        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+                        const raw = (ev.reason || '').trim();
+                        const msg = /too many interactive shells/i.test(raw)
+                            ? '交互式 Shell 会话已达上限（8 条）。请关闭其他已打开的远程窗口后刷新页面重试。'
+                            : (raw || '服务端拒绝了交互式 Shell 连接');
+                        if (term) term.writeln('\r\n\x1b[33m--- ' + msg + ' ---\x1b[0m');
+                        appendOutput(msg, 'info');
+                        setMode('oneshot');
+                        if (document.getElementById('cmd-input')) document.getElementById('cmd-input').focus();
+                        return;
+                    }
+                    if (opened && term) {
+                        term.writeln('\r\n\x1b[31m--- 连接已关闭，正在自动重连 ---\x1b[0m');
+                    }
+                    // 自动重连：页面长期挂着时 NAT/防火墙会静默掐断空闲连接
+                    //（服务端 180s 空闲清理亦同），旧实现直接变成死终端只能刷新。
+                    // 指数退避 1s→15s，避免服务端未就绪时打满重连。
+                    if (mode === 'interactive' && !reconnectTimer) {
+                        reconnectTimer = setTimeout(function() {
+                            reconnectTimer = null;
+                            if (!ws) tryConnectWS();
+                        }, reconnectDelay);
+                        reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+                    }
+                };
+                ws.onerror = function() {
+                    // 不在这里把 ws 置空：onerror 之后浏览器仍会触发 onclose，
+                    // 由 onclose 统一清理并重连。旧实现在此清空状态，而 socket
+                    // 可能仍处于 OPEN，后续输入被静默丢弃且永不重连。
+                    try { myWs.close(); } catch(_) {}
+                };
+
+                // 8 秒未建立交互式连接 → 降级为 one-shot 模式（仅首次连接；
+                // 重连期间 interactiveStarted 已为 true，不降级）。
+                fallbackTimer = setTimeout(function() {
+                    fallbackTimer = null;
+                    if (!interactiveStarted && ws === myWs) {
+                        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+                        try { myWs.onclose = null; myWs.close(); } catch(_) {}
+                        ws = null;
+                        setMode('oneshot');
+                        appendOutput('交互式 Shell 不可用，使用 one-shot 模式（不支持 vim/ssh/top 等交互命令）', 'info');
+                        if (document.getElementById('cmd-input')) document.getElementById('cmd-input').focus();
+                    }
+                }, 8000);
+            }
+
+            // ---- Ctrl/Cmd+V 粘贴 ----
+            document.addEventListener('paste', function(e) {
+                if (mode !== 'interactive' || !ws || ws.readyState !== WebSocket.OPEN) return;
+                // 粘贴发生在 xterm 自带的输入元素内时，xterm.js 已自行处理，避免重复发送
+                if (term && termHost.contains(e.target)) return;
+                const text = e.clipboardData.getData('text/plain');
+                if (text) { wsSend(text); echoLocal(text); }
+            });
+
+            // ---------- one-shot 命令执行 ----------
+            async function execCmd() {
+                const cmd = input.value.trim();
+                if (!cmd || running) return;
+                if (cmd.toLowerCase()==='cls' || cmd.toLowerCase()==='clear') return clearOutput();
+
+                running = true;
+                btnExec.disabled = true;
+                btnExec.textContent = '执行中...';
+                appendOutput((cwd?cwd+' ':'') + '$ ' + cmd, 'stdout');
+                history.push(cmd);
+                historyIdx = history.length;
+                input.value = '';
+
+                try {
+                    const resp = await fetch('/api/shell/exec', {
+                        method:'POST',
+                        headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify({ command:cmd })
+                    });
+                    const result = await resp.json();
+                    if (result.cwd) updatePrompt(result.cwd);
+                    if (result.success) {
+                        if (result.stdout) appendOutput(result.stdout,'stdout');
+                        if (result.stderr) appendOutput(result.stderr,'stderr');
+                        if (result.stdout || result.stderr) appendOutput('exit: '+result.exitCode,'info');
+                    } else {
+                        appendOutput('错误: '+ (result.error||'执行失败'),'error');
+                    }
+                } catch(e) {
+                    appendOutput('网络错误: '+e.message,'error');
+                } finally {
+                    running = false;
+                    btnExec.disabled = false;
+                    btnExec.textContent = '执行';
+                    input.focus();
+                }
+            }
+
+            input.addEventListener('keydown', function(e) {
+                if (e.isComposing) return;
+                if (e.key === 'Enter') execCmd();
+                else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (historyIdx > 0) { historyIdx--; input.value = history[historyIdx]; }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (historyIdx < history.length-1) { historyIdx++; input.value = history[historyIdx]; }
+                    else { historyIdx = history.length; input.value = ''; }
+                }
+            });
+
+            window.addEventListener('resize', function() {
+                if (mode === 'interactive') syncTerminalSize();
+            });
+
+            // ---- 初始化 ----
+            fetch('/api/shell/cwd').then(r=>r.json()).then(d=>{ if(d.cwd) updatePrompt(d.cwd); }).catch(()=>{});
+            tryConnectWS();
+
+            // ---- 右键菜单 ----
+            let ctxSel = '';
+
+            function sendPastedText(text) {
+                if (!text) return;
+                if (mode === 'interactive' && ws && ws.readyState === WebSocket.OPEN) {
+                    wsSend(text);
+                    echoLocal(text);
+                } else if (mode === 'oneshot') {
+                    const inputEl = input;
+                    const start = inputEl.selectionStart;
+                    const end = inputEl.selectionEnd;
+                    const val = inputEl.value;
+                    inputEl.value = val.slice(0,start) + text + val.slice(end);
+                    inputEl.selectionStart = inputEl.selectionEnd = start + text.length;
+                    inputEl.focus();
+                }
+            }
+
+            function fallbackPaste() {
+                // HTTP 非安全上下文下浏览器禁止脚本读取剪贴板（navigator.clipboard 不可用、
+                // execCommand('paste') 已被禁用），只能靠用户 Ctrl+V 触发的 paste 事件携带数据。
+                // 这里武装一次性捕获：下一次 paste 事件（15 秒内）由我们转发到 shell。
+                const handler = function(e) {
+                    document.removeEventListener('paste', handler, true);
+                    if (mode !== 'interactive') return;            // one-shot 输入框原生粘贴即可
+                    if (term && termHost.contains(e.target)) return; // xterm.js 已自行处理，避免重复
+                    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+                    if (text) { wsSend(text); echoLocal(text); }
+                };
+                document.addEventListener('paste', handler, true);
+                setTimeout(function() { document.removeEventListener('paste', handler, true); }, 15000);
+                if (mode === 'interactive' && term) term.focus();
+                else if (document.getElementById('cmd-input')) document.getElementById('cmd-input').focus();
+                appendOutput('\n[提示] 请按 Ctrl+V 完成粘贴\n','info');
+            }
+
+            function doPaste() {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    navigator.clipboard.readText().then(text => {
+                        if (text) sendPastedText(text);
+                    }).catch(() => fallbackPaste());
+                } else {
+                    fallbackPaste();
+                }
+            }
+
+            output.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                ctxSel = window.getSelection().toString();
+                ctxMenu.style.left = e.clientX+'px';
+                ctxMenu.style.top = e.clientY+'px';
+                ctxMenu.classList.add('open');
+            });
+            termHost.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                if (term) terminalCopy();
+                ctxSel = '';
+                ctxMenu.style.left = e.clientX+'px';
+                ctxMenu.style.top = e.clientY+'px';
+                ctxMenu.classList.add('open');
+            });
+            document.addEventListener('click', function() { ctxMenu.classList.remove('open'); });
+            ctxMenu.addEventListener('click', function(e) {
+                const item = e.target.closest('.item');
+                if (!item) return;
+                const action = item.dataset.action;
+                ctxMenu.classList.remove('open');
+                if (action === 'copy') {
+                    copySelection();
+                } else if (action === 'paste') {
+                    doPaste();
+                } else if (action === 'selectAll') {
+                    if (term && mode === 'interactive') { term.clearSelection(); term.focus(); }
+                    else {
+                        const range = document.createRange();
+                        range.selectNodeContents(output);
+                        window.getSelection().removeAllRanges();
+                        window.getSelection().addRange(range);
+                    }
+                } else if (action === 'clear') {
+                    clearOutput();
+                }
+            });
+
+            // 复制兜底：HTTP 非安全上下文下 navigator.clipboard 不可用，
+            // 用隐藏 textarea + execCommand('copy')（用户手势内有效）
+            function copyTextFallback(text) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                let ok = false;
+                try { ok = document.execCommand('copy'); } catch(e) { ok = false; }
+                document.body.removeChild(ta);
+                return ok;
+            }
+            function copyText(text) {
+                if (!text) return false;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    // writeText 在非安全上下文可能 undefined / 被拒，失败时走兜底
+                    try {
+                        navigator.clipboard.writeText(text).catch(() => { copyTextFallback(text); });
+                        return true;
+                    } catch(e) { /* 落到兜底 */ }
+                }
+                return copyTextFallback(text);
+            }
+            function terminalCopy() {
+                if (term && mode === 'interactive') {
+                    const sel = term.getSelection && term.getSelection();
+                    if (sel) {
+                        if (!copyText(sel)) appendOutput('\n[提示] 复制失败，请手动选中文本后 Ctrl+C\n','info');
+                    }
+                }
+            }
+            function copySelection() {
+                const s = window.getSelection().toString();
+                if (s) {
+                    if (!copyText(s)) appendOutput('\n[提示] 复制失败，请手动选中文本后 Ctrl+C\n','info');
+                } else if (term && mode === 'interactive') {
+                    terminalCopy();
+                }
+            }
+            termHost.addEventListener('dblclick', function() { if (term) term.focus(); });
+
+            // ---- 工具栏自动隐藏 ----
+            const toolbar = document.getElementById('toolbar');
+            const trigger = document.getElementById('toolbar-trigger');
+            const pinBtn = document.getElementById('btn-pin');
+            let toolbarTimer = null;
+            let toolbarPinned = true;
+            pinBtn.classList.add('pinned');
+
+            function showToolbar() { clearTimeout(toolbarTimer); toolbar.classList.remove('hidden'); }
+            function hideToolbar() { if(!toolbarPinned) toolbarTimer = setTimeout(()=>toolbar.classList.add('hidden'),600); }
+            function togglePin() {
+                toolbarPinned = !toolbarPinned;
+                pinBtn.classList.toggle('pinned', toolbarPinned);
+                pinBtn.title = toolbarPinned ? '固定工具栏' : '取消固定';
+                if (toolbarPinned) { clearTimeout(toolbarTimer); toolbar.classList.remove('hidden'); }
+            }
+            pinBtn.addEventListener('click', togglePin);
+            trigger.addEventListener('mouseenter', showToolbar);
+            toolbar.addEventListener('mouseenter', ()=>clearTimeout(toolbarTimer));
+            toolbar.addEventListener('mouseleave', hideToolbar);
+
+            // 暴露全局函数供 onclick 使用
+            window.toggleConfigDropdown = toggleConfigDropdown;
+            window.toggleFullscreen = toggleFullscreen;
+            window.toggleFilePanel = toggleFilePanel;
+            window.execCmd = execCmd;
+            window.clearOutput = clearOutput;
+        });
+    </script>
+</body>
+</html>

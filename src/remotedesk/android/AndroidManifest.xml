@@ -1,0 +1,100 @@
+<?xml version="1.0"?>
+<!-- versionCode / versionName 用 Qt 官方模板里的占位符原文，不要写成字面量，也不要删掉：
+     androiddeployqt 是先把 Qt 模板铺到 android-build/、再用本目录覆盖同名文件、最后对
+     输出目录里那份 manifest 做占位符替换（见 qtbase tools/androiddeployqt 的
+     updateAndroidManifest）。所以占位符在这里照样会被换成 QT_ANDROID_VERSION_NAME /
+     QT_ANDROID_VERSION_CODE（来自 src/CMakeLists.txt 的 PROJECT_VERSION）；一旦写成字面量
+     或整行删除，替换就找不到目标，历史上 APK 恒显示 1.0.0 就是字面量盖掉了这条链路。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.radiometer.remotedesk"
+    android:installLocation="auto"
+    android:versionCode="-- %%INSERT_VERSION_CODE%% --"
+    android:versionName="-- %%INSERT_VERSION_NAME%% --">
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- 横竖屏切换的系统级路径：写 ACCELEROMETER_ROTATION / USER_ROTATION，
+         这样 APP 不在前台时也能真正转屏（典型用法：手机放一边、全程浏览器操作）。
+         WRITE_SETTINGS 属于特殊权限，需要用户一次性授权：
+         设置 → 应用 → 特殊应用权限 → 修改系统设置 → RemoteDesk，
+         或 adb shell appops set com.radiometer.remotedesk android:write_settings allow -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- 阶段 3：MediaProjection 屏幕共享 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <supports-screens
+        android:anyDensity="true"
+        android:largeScreens="true"
+        android:normalScreens="true"
+        android:smallScreens="true" />
+    <application
+        android:name="org.qtproject.qt.android.bindings.QtApplication"
+        android:hardwareAccelerated="true"
+        android:label="QtRemoteDesktop"
+        android:icon="@drawable/ic_stat_remotedesk"
+        android:enableOnBackInvokedCallback="false"
+        android:allowBackup="true"
+        android:fullBackupOnly="false">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:label="QtRemoteDesktop"
+            android:launchMode="singleTop"
+            android:screenOrientation="unspecified"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+          <meta-data
+                android:name="android.app.lib_name"
+                android:value="QtRemoteDesktop" />
+
+          <meta-data
+                android:name="android.app.arguments"
+                android:value="" />
+
+          <!-- 关键：Qt for Android 默认在 Activity 退到后台时阻塞 Qt 事件循环
+               （等价 QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED=1）。远程桌面服务必须在
+               后台继续 accept/推流，这里显式关闭该行为。
+               注意：QtLoader 从 Activity 的 meta-data 读取该键，不能放在 <application>。 -->
+          <meta-data
+                android:name="android.app.background_running"
+                android:value="true" />
+        </activity>
+
+        <!-- MediaProjection 前台服务：必须在 manifest 声明 mediaProjection 类型 -->
+        <service
+            android:name=".CaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- 阶段 4：无障碍手势注入（点击/滑动/长按/返回/主页）。
+             开启由用户在系统设置里手动完成（设置 → 无障碍 → RemoteDesk 输入服务），
+             App 只负责引导；未开启时输入会明确失败并回执原因。 -->
+        <service
+            android:name=".InputAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.qtprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/qtprovider_paths"/>
+        </provider>
+    </application>
+</manifest>

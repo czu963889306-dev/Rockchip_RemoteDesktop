@@ -1,0 +1,7 @@
+{
+  "uuid": "web-pointer@qtremotedesktop.local",
+  "name": "QtRemoteDesktop Web Pointer",
+  "description": "Use the browser pointer during remote control and show the desktop cursor for local input.",
+  "shell-version": ["42"],
+  "session-modes": ["user", "ubuntu"]
+}

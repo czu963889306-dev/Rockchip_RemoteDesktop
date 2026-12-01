@@ -1,0 +1,21 @@
+[Unit]
+Description=Rockchip HDMI scanout capture for QtRemoteDesktop
+
+[Service]
+Nice=-4
+CPUWeight=300
+User=desktop
+ExecStart=/usr/bin/python3 -I /opt/qtremotedesktop-codec/scanout.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# FFmpeg returns AVERROR(ECONNRESET/EPIPE) when its viewer closes the socket.
+SuccessExitStatus=152 224 SIGPIPE
+CapabilityBoundingSet=CAP_SYS_ADMIN
+AmbientCapabilities=CAP_SYS_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

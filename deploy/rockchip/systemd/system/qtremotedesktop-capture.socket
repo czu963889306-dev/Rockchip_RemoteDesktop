@@ -1,0 +1,13 @@
+[Unit]
+Description=Local Rockchip capture socket for QtRemoteDesktop
+
+[Socket]
+ListenStream=/run/qtremotedesktop-capture.sock
+SocketMode=0660
+SocketGroup=desktop
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
