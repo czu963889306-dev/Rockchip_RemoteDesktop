@@ -56,6 +56,9 @@
             pointer-events: none;
         }
 
+        #rk-updates { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+        #rk-updates[hidden] { display: none; }
+
         #status {
             position: fixed;
             bottom: 10px;
@@ -1076,6 +1079,7 @@
     <div id="container">
         <canvas id="screen"></canvas>
         <video id="webrtc-video" autoplay playsinline muted></video>
+        <canvas id="rk-updates" hidden aria-hidden="true"></canvas>
         <!-- 键盘承接层：远程会话期间把焦点放在可编辑元素上。Circle 阅读助手/
              Vimium 这类插件只在 activeElement 不是 input/textarea/contenteditable
              时才处理字母快捷键（如 Circle 的 "st"），焦点在这里它们会自动跳过，
@@ -1532,7 +1536,154 @@
             }
         }
 
+        // A sparse desktop update arrives independently of the video playout queue.
+        // Keep the RTP session connected while only the visible renderer presents frames.
+        const desktopUpdates = {
+            available: false, controller: null, sink: null, generation: 0, retryAfter: 0, failures: 0, paintPending: false,
+            canvas: document.getElementById('rk-updates'),
+            showVideo() {
+                if (this.canvas.hidden) return;
+                this.canvas.hidden = true;
+                if (webrtcState.active && webrtcState.videoEl.srcObject) {
+                    webrtcState.videoEl.style.display = 'block';
+                    webrtcState.videoEl.play().catch(() => {});
+                }
+            },
+            stop() {
+                if (this.controller) {
+                    this.controller.abort();
+                    send({type:'desktop_updates', enabled:false, generation:this.generation});
+                }
+                this.sink = null;
+                this.controller = null;
+                this.showVideo();
+            },
+            receive(data) {
+                if (!this.sink || data.length < 5 ||
+                    new DataView(data.buffer,data.byteOffset,5).getUint32(1) !== this.generation) return;
+                if (this.sink.desiredSize <= 0) { this.controller.abort(); return; }
+                this.sink.enqueue(data.subarray(5));
+            },
+            async start() {
+                if (!this.available || this.controller || !webrtcState.active || document.hidden ||
+                    Date.now() < this.retryAfter || !window.createImageBitmap || !window.ReadableStream) return;
+                const controller = new AbortController();
+                this.controller = controller;
+                this.generation = this.generation % 0x7ffffffe + 1;
+                const canvas = this.canvas;
+                let lastData = Date.now();
+                const watchdog = setInterval(() => {
+                    if (Date.now() - lastData > 2800) controller.abort();
+                }, 700);
+                try {
+                    const reader = new ReadableStream({
+                        start: sink => { this.sink = sink; }
+                    }, {highWaterMark: 1024*1024, size: bytes => bytes.byteLength}).getReader();
+                    controller.signal.addEventListener('abort', () => { reader.cancel().catch(() => {}); }, {once:true});
+                    send({type:'desktop_updates', enabled:true, generation:this.generation});
+                    let chunk = new Uint8Array(0);
+                    async function read(size) {
+                        if (chunk.length >= size) {
+                            const bytes = chunk.subarray(0, size);
+                            chunk = chunk.subarray(size);
+                            return bytes;
+                        }
+                        const bytes = new Uint8Array(size);
+                        let written = 0;
+                        while (written < size) {
+                            if (!chunk.length) {
+                                const {value, done} = await reader.read();
+                                if (done) throw Error('desktop updates closed');
+                                chunk = value;
+                                lastData = Date.now();
+                            }
+                            const count = Math.min(size - written, chunk.length);
+                            bytes.set(chunk.subarray(0, count), written);
+                            written += count;
+                            chunk = chunk.subarray(count);
+                        }
+                        return bytes;
+                    }
+                    const ctx = canvas.getContext('2d', {alpha: false, desynchronized: true, willReadFrequently: true});
+                    while (this.controller === controller && !controller.signal.aborted) {
+                        const header = await read(32);
+                        const view = new DataView(header.buffer, header.byteOffset, 32);
+                        const [len, type, width, height, x, y, w, h] =
+                            Array.from({length: 8}, (_, i) => view.getUint32(i * 4));
+                        if (width < 128 || height < 72 || width * height > 1920 * 1200 ||
+                            len > 4 * width * height || type > 4) throw Error('invalid desktop update');
+                        if (type === 2 || type === 4) {
+                            if (len) throw Error('invalid desktop signal');
+                            if (type === 2) this.showVideo();
+                            continue;
+                        }
+                        if (!w || !h || x + w > width || y + h > height) throw Error('invalid desktop rectangle');
+                        const full = x === 0 && y === 0 && w === width && h === height;
+                        if ((!full && canvas.hidden) || (!full && (canvas.width !== width || canvas.height !== height)))
+                            throw Error('desktop keyframe missing');
+                        const bytes = await read(len);
+                        if (this.controller !== controller || controller.signal.aborted) break;
+                        if (canvas.width !== width || canvas.height !== height) {
+                            canvas.width = width;
+                            canvas.height = height;
+                        }
+                        if (type === 1) {
+                            const image = await createImageBitmap(new Blob([bytes], {type:'image/jpeg'}));
+                            try {
+                                if (this.controller !== controller || controller.signal.aborted) break;
+                                if (image.width !== w || image.height !== h) throw Error('incorrect JPEG dimensions');
+                                ctx.drawImage(image, x, y);
+                            } finally { image.close(); }
+                        } else if (type === 0) {
+                            if (len !== w*h*4) throw Error('invalid RGBA update');
+                            ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, len), w, h), x, y);
+                        } else {
+                            if (len % 5) throw Error('invalid desktop runs');
+                            const img = ctx.createImageData(w, h);
+                            const pixels = new Uint32Array(img.data.buffer);
+                            let pos = 0;
+                            for (let i = 0; i < len; i += 5) {
+                                const count = bytes[i]*256 + bytes[i+1];
+                                if (!count || count > pixels.length-pos) throw Error('invalid run length');
+                                pixels.fill((255<<24) | (bytes[i+4]<<16) | (bytes[i+3]<<8) | bytes[i+2], pos, pos+count);
+                                pos += count;
+                            }
+                            if (pos !== pixels.length) throw Error('incomplete desktop runs');
+                            ctx.putImageData(img, x, y);
+                        }
+                        if (canvas.hidden) {
+                            this.failures = 0;
+                            canvas.hidden = false;
+                            webrtcState.videoEl.style.display = 'none';
+                            webrtcState.videoEl.pause();
+                        }
+                        if (!this.paintPending) {
+                            this.paintPending = true;
+                            requestAnimationFrame(() => {
+                                this.paintPending = false;
+                                if (!canvas.hidden) updateFps();
+                            });
+                        }
+                    }
+                } catch (_) {
+                    // A driver, network or decoder failure returns this view to WebRTC.
+                } finally {
+                    clearInterval(watchdog);
+                    if (this.controller === controller) {
+                        this.retryAfter = Date.now() + Math.min(30000, 500 * (2 ** Math.min(6,this.failures++)));
+                        this.stop();
+                    }
+                }
+            }
+        };
+        setInterval(() => desktopUpdates.start(), 1000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) desktopUpdates.stop();
+            else desktopUpdates.start();
+        });
+
         function webrtcClose() {
+            desktopUpdates.stop();
             console.log('RD-WEBRTC close, stack:', new Error().stack);
             webrtcState.active = false;
             webrtcState.intending = false;
@@ -2688,6 +2839,7 @@
         function handleBinaryInner(data) {
             const view = new DataView(data.buffer);
             const frameType = data[0]; // 第一个字节
+            if (frameType === 0x31) { desktopUpdates.receive(data); return; }
 
             // WebRTC 已连接（或意图中：intending）时视频帧走 RTP，忽略 WS 视频/图片帧，
             // 文件传输等仍正常处理。MSE 播放中（FFmpeg 模式）时即使 webrtcState.active
@@ -3323,7 +3475,11 @@
                         setTimeout(hideTransferMonitor, 500);
                     }
                     break;
+                case 'desktop_updates_end':
+                    if (msg.generation === desktopUpdates.generation) desktopUpdates.controller?.abort();
+                    break;
                 case 'server_config':
+                    if ('desktopUpdates' in msg) desktopUpdates.available = !!msg.desktopUpdates;
                     if ('localWebCursor' in msg) state.localWebCursor = !!msg.localWebCursor;
                     // 服务端自 A9 起下发的是**档位名**（high/medium/low/verylow），
                     // 这里旧代码却按数字位图判断（=== 80 / 60 / 35），字符串一个都
@@ -4176,7 +4332,16 @@
                 movePending = null;
                 lastMove = 0;
             };
-            canvas.addEventListener('mousemove', (e) => {
+            let recentRaw = null;
+            const forwardMouse = e => {
+                if (e.type === 'pointerrawupdate') {
+                    if (!state.localWebCursor || e.pointerType !== 'mouse') return;
+                    recentRaw = {x:e.clientX, y:e.clientY, at:e.timeStamp};
+                } else if (recentRaw && recentRaw.x === e.clientX && recentRaw.y === e.clientY &&
+                           Math.abs(e.timeStamp - recentRaw.at) < 40) {
+                    recentRaw = null;
+                    return;
+                }
                 // 观看模式：不移动远端光标（也不更新节流状态，避免留下待补发坐标）
                 if (state.viewOnly) return;
                 const pos = getCanvasPos(e);
@@ -4189,7 +4354,9 @@
                 }
                 lastMove = now;
                 flushMouseMove();
-            });
+            };
+            canvas.addEventListener('mousemove', forwardMouse);
+            if ('onpointerrawupdate' in window) canvas.addEventListener('pointerrawupdate', forwardMouse);
 
             // 点击任意非可编辑区域后把焦点交给键盘承接层（focusKbdSink）
             document.addEventListener('mousedown', (e) => {

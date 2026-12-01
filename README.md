@@ -1,5 +1,7 @@
 # QtRemoteDesktop
 
+瑞芯微 Linux 板卡的 KMS/RGA/MPP 部署、Mali 局部更新与网页延迟复测见[瑞芯微部署说明](deploy/rockchip/README.md)。
+
 **Web-based, cross-platform remote desktop — control any PC from your browser, built in C++/Qt for high performance.**
 
 QtRemoteDesktop is a self-hosted, open-source remote desktop solution. The **client runs entirely in the browser** (no app to install on the controlling side), while the **host is a native C++/Qt program** that works on **Windows (XP → 11), Linux (X11 & Wayland), ARM boards (RK3588), macOS and Android** — with support for **lock-screen detection & remote unlock**, **multi-monitor switching**, **two-way clipboard sync (text & image)**, **bidirectional file transfer (drag & drop)**, and **three low-latency video pipelines (Image / WebRTC / FFmpeg-MSE)**.

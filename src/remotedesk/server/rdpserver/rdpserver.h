@@ -15,6 +15,7 @@
 #include <QMutex>
 #include <QObject>
 #include <QQueue>
+#include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QSslKey>
@@ -262,6 +263,13 @@ private:
     // 宁可等一次 pumpKeyframe（约一个 RTT）拿当前帧，也不先铺一帧两秒前的画面
     // 再立刻重绘，还省掉一次几十 KB 的重复关键帧。
     bool usingRockchipCapture() const;
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
+    void requestRockchipUpdates(const QString& clientId, int generation, bool enabled);
+    void stopRockchipUpdates();
+    QPointer<QLocalSocket> updatesSocket_;
+    QString updatesOwner_;
+    int updatesGeneration_ = 0;
+#endif
     bool replayCachedKeyframe(const QString& clientId, qint64 maxAgeMs);
     // [A15] 作废"编码器相关的进程内缓存"（关键帧 / SPS-PPS / 复用基准）。
     // 服务模式下编码器在 helper 进程里：本进程拿不到"内容变了没"的信号，缓存的

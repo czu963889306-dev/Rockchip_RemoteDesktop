@@ -62,6 +62,8 @@ public:
     // 维护一份只含在线 clientId 的集合（最多 kMaxClients 条，天然有界）。
     bool isClientAlive(const QString& clientId) const;
 
+    bool sendDesktopUpdate(const QString& clientId, const QByteArray& bytes);
+
     void broadcastCodecConfig(const QByteArray& extra);
     void broadcastJson(const QJsonObject& data);
     void setSslConfiguration(const QSslConfiguration& config);

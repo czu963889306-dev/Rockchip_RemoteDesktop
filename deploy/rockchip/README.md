@@ -16,8 +16,42 @@
 
 ## 显示设备探测
 
-在目标板安装 C 编译器、pkg-config 和 libdrm 开发包后，运行 `make -C deploy/rockchip/codec install` 安装探测程序和采集脚本。外部 FFmpeg 和与目标内核兼容的 MPP/RGA 库放在同一安装目录。服务模板中的用户名和 socket 组应对应目标系统的桌面用户。
+在目标板安装 C/C++ 编译器、pkg-config、libdrm-dev 和 libjpeg-turbo 开发包后，运行 `make -C deploy/rockchip/codec install` 安装探测程序和采集脚本。外部 FFmpeg 和与目标内核兼容的 MPP/RGA 库放在同一安装目录。服务模板中的用户名和 socket 组应对应目标系统的桌面用户。
 
 每次建立采集连接时，`kms-source` 遍历 DRM 设备和启用的 CRTC，根据活动主平面读出实际卡号、平面 ID、帧缓冲尺寸和像素格式。服务端在 FLV2 请求中发送所选桌面的源尺寸。两者匹配才启用直接采集。无 RGA 设备时，线性且格式可识别的帧缓冲可以使用软件缩放，再交给 MPP 编码。多屏无法唯一定位、驱动不兼容或没有可用主平面时，由原有桌面采集接手。连续失败的硬件重试间隔上限为 60 秒。
 
 运行 `/opt/qtremotedesktop-codec/kms-source` 可查看实际选择。这块 RK3576 已验证显示探测、尺寸不匹配时的拒绝和旧版 FLV1 兼容。其他 RK 芯片需要在相应镜像上验证驱动和帧率。
+
+## 网页局部更新
+
+登录网页并进入 WebRTC 模式后，服务端会为一个查看者建立局部更新流。局部更新和输入共用已经登录的 WebSocket。浏览器收到首张桌面图后，在 Canvas 上绘制来自实际显示缓冲区的像素。网页指针继续由浏览器本地绘制。其他查看者使用原有的 H.264 视频。
+
+这种方式适用于能映射的线性 32 位 RGB 主平面，当前局部更新的输出上限为 230.4 万像素。大范围持续变化时网页恢复播放 WebRTC，画面稳定后重新接收完整桌面图。慢连接、模式切换、断线或不支持的格式都会释放局部更新流。局部更新使用原有的服务端口和桌面会话。
+
+默认编译的 CPU 路径先检查网格，再分段检查网格之间的像素。对提供 DMA-BUF 导入的 Mali 驱动，还可以安装 OpenCL 比较模块。编译需要 Khronos OpenCL C 头文件和 OpenCL 运行库。
+
+```sh
+make -C deploy/rockchip/codec install
+make -C deploy/rockchip/codec install-opencl
+```
+
+运行库可以由系统提供。对随镜像单独发布驱动的板卡，可以将该板驱动匹配的 `libOpenCL.so.1` 和所需运行库放在 `/opt/qtremotedesktop-codec/opencl/`。服务端会检查 GPU 扩展和导入结果，再决定是否启用这个模块。内核、Mali 用户态库和 FFmpeg/RGA/MPP 仍需与板卡镜像相匹配。[Arm DMA-BUF 导入扩展](https://registry.khronos.org/OpenCL/extensions/arm/cl_arm_import_memory.txt)
+
+可选的 `qtremotedesktop-interactive-power.service` 受 `/etc/qtremotedesktop/interactive-performance` 标志文件控制。安装系统服务并创建这个文件后，采集期间会将支持的 CPU、GPU 和 DMC governor 调为 `performance`。系统服务在最后一个采集连接关闭后恢复之前的策略。提高时钟会增加功耗和发热。
+
+## 复测鼠标响应
+
+在共享的 GNOME 图形会话运行 `python3 deploy/rockchip/tests/latency-panel.py`，需要 Python GI、GTK 3 和 Cairo。将出现的测试窗口完整保留在画面中。在查看端使用 Chromium 和可被 Node.js 加载的 `playwright-core` 运行下面的测试。
+
+```sh
+CHROMIUM=/path/to/chromium node deploy/rockchip/tests/latency.cjs https://board:8443 webuser /path/to/password-file
+```
+
+脚本通过正常登录页面连接桌面，使用真实浏览器鼠标事件触发 GTK 窗口变色，在网页绘制对应像素时记录延迟。默认采样 100 次，并报告匹配数、超时数、低于 50 毫秒的次数和 P50/P95/最大值。设置 `DRAG=1` 可测按住鼠标移动，`SAMPLES` 可调整次数。`SWEEP=1` 连续拖动 5 秒，同时报告输入次数和浏览器实际画面更新次数。使用测试用自签名证书时，可显式设置 `TEST_SELF_SIGNED=1`。当前标定窗口按 1080p 查看尺寸设计。物理鼠标采样、客户端面板扫描和像素响应时间需要用外部设备检测。
+
+全屏运动测试使用 GPU 绘制的移动条纹和一个六位帧号。在板卡的图形会话编译并运行测试窗口，再在查看端运行同一个浏览器脚本并设置 `MOTION=1`。脚本从实际显示的视频帧还原帧号，输出 5 秒内的不同画面数以及根据帧号推算的源刷新率。窗口 25 秒后自动关闭。
+
+```sh
+c++ -O2 -fPIC deploy/rockchip/tests/motion.cpp -o /tmp/rd-motion $(pkg-config --cflags --libs Qt5Gui)
+QT_QPA_PLATFORM=wayland /tmp/rd-motion
+```

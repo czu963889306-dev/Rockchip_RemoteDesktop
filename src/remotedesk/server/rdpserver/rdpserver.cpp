@@ -108,6 +108,7 @@ static QJsonObject clipboardPayload(const QString& mime, const QByteArray& data)
 #include <QThread>
 #include <QTimer>
 #include <QPointer>
+#include <QLocalSocket>
 #include <QUrl>
 #include <thread>
 #include <QUrlQuery>
@@ -439,6 +440,9 @@ RDPServer::RDPServer(QObject* parent)
 
 RDPServer::~RDPServer()
 {
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
+    stopRockchipUpdates();
+#endif
 #if defined(Q_OS_LINUX) && defined(USE_FFMPEG)
     if (rockchipStream_) rockchipStream_->stop();
 #endif
@@ -5147,6 +5151,10 @@ void RDPServer::onClientConnected(const QString& clientId)
         cfg["type"] = "server_config";
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
         cfg["localWebCursor"] = localWebCursor_;
+#if defined(USE_FFMPEG) && defined(USE_WEBRTC)
+        if (!qEnvironmentVariableIsEmpty("QTRD_RK_CAPTURE_SOCKET"))
+            cfg["desktopUpdates"] = true;
+#endif
 #endif
         cfg["minStreamFps"] = minStreamFps_;
         cfg["maxStreamScale"] = maxStreamScale_;
@@ -5619,6 +5627,12 @@ void RDPServer::onInputReceived(const QString& clientId, const QJsonObject& inpu
 {
     // config 和 set_resolution 需要在 service mode 转发前先本地处理
     QString type = input["type"].toString();
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
+    if (type == QLatin1String("desktop_updates")) {
+        requestRockchipUpdates(clientId, input["generation"].toInt(), input["enabled"].toBool());
+        return;
+    }
+#endif
 
     // ---- 观看模式（只读） ----
     // 开关本身不能受拦截影响，必须放在最前面。
@@ -6164,6 +6178,12 @@ void RDPServer::onInputReceived(const QString& clientId, const QJsonObject& inpu
     }
 #endif
 
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
+    if (updatesSocket_ && updatesOwner_ == clientId && updatesSocket_->state()==QLocalSocket::ConnectedState
+        && updatesSocket_->bytesToWrite()==0 &&
+        (type=="mousemove" || type=="mousedown" || type=="mouseup" || type=="wheel" || type=="keydown"))
+        updatesSocket_->write("I",1);
+#endif
     if (!serviceMode_) {
         if (type == "mousemove") {
             int x = input["x"].toInt();
@@ -6953,6 +6973,80 @@ void RDPServer::invalidateCachedIdr()
     // 分辨率/画质变化后 SPS/PPS 也会变；helper 重建编码器后会重发 codec_config。
     lastCodecExtra_.clear();
 }
+
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG) && defined(USE_WEBRTC)
+void RDPServer::stopRockchipUpdates()
+{
+    if (!updatesSocket_) return;
+    auto* capture = updatesSocket_.data();
+    updatesSocket_ = nullptr;
+    capture->disconnect(this);
+    capture->abort();
+    capture->deleteLater();
+    if (wsServer_) wsServer_->sendJson(updatesOwner_, QJsonObject{
+        {"type","desktop_updates_end"}, {"generation",updatesGeneration_}});
+    updatesOwner_.clear();
+}
+
+void RDPServer::requestRockchipUpdates(const QString& clientId, int generation, bool enabled)
+{
+    if (generation <= 0 || clientId.isEmpty()) return;
+    const auto token = wsServer_->clientToken(clientId);
+    auto valid = [this, clientId, token]() {
+        return usingRockchipCapture() && screenCapturer_ && webrtcSessions_.contains(clientId)
+            && wsServer_->clientToken(clientId) == token && authManager_->validateSession(token)
+            && !screenCapturer_->originX() && !screenCapturer_->originY();
+    };
+    if (!enabled) {
+        if (updatesOwner_ == clientId && updatesGeneration_ == generation) stopRockchipUpdates();
+        return;
+    }
+    if (updatesSocket_ || !valid()) {
+        wsServer_->sendJson(clientId, QJsonObject{{"type","desktop_updates_end"},{"generation",generation}});
+        return;
+    }
+    const QSize source(screenCapturer_->width(), screenCapturer_->height());
+    const int scale=configScale_, w=(source.width()*scale/100)&~1, h=(source.height()*scale/100)&~1;
+    if (w<128 || h<72 || qint64(w)*h>1920*1200) {
+        wsServer_->sendJson(clientId, QJsonObject{{"type","desktop_updates_end"},{"generation",generation}});
+        return;
+    }
+    auto* capture = new QLocalSocket(this);
+    updatesSocket_ = capture;
+    updatesOwner_ = clientId;
+    updatesGeneration_ = generation;
+    capture->setReadBufferSize(256*1024);
+    auto current = [=]() {
+        return valid() && scale==configScale_ && source==QSize(screenCapturer_->width(),screenCapturer_->height());
+    };
+    connect(capture, &QLocalSocket::connected, this, [=]() {
+        capture->write(QStringLiteral("UPD1 %1 %2 %3 %4 30 1000000\n")
+            .arg(source.width()).arg(source.height()).arg(w).arg(h).toLatin1());
+    });
+    connect(capture, &QLocalSocket::readyRead, this, [=]() {
+        if (!current()) { stopRockchipUpdates(); return; }
+        QByteArray bytes;
+        bytes.reserve(5 + int(capture->bytesAvailable()));
+        QDataStream packet(&bytes,QIODevice::WriteOnly);
+        packet << quint8(0x31) << quint32(generation);
+        bytes += capture->readAll();
+        if (!wsServer_->sendDesktopUpdate(clientId,bytes)) stopRockchipUpdates();
+    });
+    connect(capture, &QLocalSocket::disconnected, this, &RDPServer::stopRockchipUpdates);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    connect(capture, &QLocalSocket::errorOccurred,
+#else
+    connect(capture, QOverload<QLocalSocket::LocalSocketError>::of(&QLocalSocket::error),
+#endif
+            this, [this](QLocalSocket::LocalSocketError) { stopRockchipUpdates(); });
+    auto* monitor = new QTimer(capture);
+    connect(monitor,&QTimer::timeout,this,[=]() {
+        if (updatesSocket_==capture && !current()) stopRockchipUpdates();
+    });
+    monitor->start(500);
+    capture->connectToServer(qEnvironmentVariable("QTRD_RK_CAPTURE_SOCKET"));
+}
+#endif
 
 bool RDPServer::usingRockchipCapture() const
 {
@@ -7899,6 +7993,9 @@ void RDPServer::startWebRtcSession(const QString& clientId)
 
 void RDPServer::stopWebRtcSession(const QString& clientId)
 {
+#if defined(Q_OS_LINUX) && defined(USE_FFMPEG)
+    if (clientId == updatesOwner_) stopRockchipUpdates();
+#endif
     WebRtcSession* session = webrtcSessions_.take(clientId);
     webrtcExcluded_.remove(clientId);
     wsServer_->setMediaExcludedClients(webrtcExcluded_);

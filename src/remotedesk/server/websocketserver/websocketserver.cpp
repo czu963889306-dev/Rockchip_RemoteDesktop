@@ -8,6 +8,11 @@
 #include <QUrlQuery>
 
 #include <chrono>
+#if defined(Q_OS_LINUX)
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
+#endif
 
 // 判活/空闲超时一律用单调时钟：墙钟被 NTP 前跳一次就会把所有连接误判为
 // 超时批量踢掉，后跳则让半开连接永不超时。
@@ -166,6 +171,15 @@ bool WebSocketServer::listen(const QHostAddress& address, quint16 port)
         return false;
     }
 
+#if defined(Q_OS_LINUX)
+    // Linux propagates TCP_NODELAY from a listening socket to accepted sockets.
+    // A short rectangle or input acknowledgement should leave in the current turn.
+    if (!qEnvironmentVariableIsEmpty("QTRD_RK_CAPTURE_SOCKET")) {
+        int enabled = 1;
+        if (setsockopt(server_->nativeDescriptor(), IPPROTO_TCP, TCP_NODELAY, &enabled, sizeof(enabled)) < 0)
+            qWarning() << "Unable to enable TCP_NODELAY for desktop WebSockets";
+    }
+#endif
     // 如果是 SecureMode，输出 WSS 字样
     if (server_->secureMode() == QWebSocketServer::SecureMode) {
         qInfo() << "WebSocket server (WSS) listening on" << address.toString() << ":" << port;
@@ -730,6 +744,18 @@ void WebSocketServer::broadcastFrame(const QByteArray& data, bool isKeyframe, qi
         }
         pendingBytes_[it.key()] += qMax<qint64>(0, socket->sendBinaryMessage(packet));
     }
+}
+
+bool WebSocketServer::sendDesktopUpdate(const QString& clientId, const QByteArray& bytes)
+{
+    auto* socket = clients_.value(clientId);
+    if (!socket || socket->state() != QAbstractSocket::ConnectedState || pendingBytes_.value(clientId) > 512*1024)
+        return false;
+    const auto written = socket->sendBinaryMessage(bytes);
+    if (written < 0) return false;
+    pendingBytes_[clientId] += written;
+    socket->flush();
+    return true;
 }
 
 void WebSocketServer::sendJson(const QString& clientId, const QJsonObject& data)

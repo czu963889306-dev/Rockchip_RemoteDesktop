@@ -1,5 +1,7 @@
 [Unit]
 Description=Rockchip HDMI scanout capture for QtRemoteDesktop
+Wants=qtremotedesktop-interactive-power.service
+After=qtremotedesktop-interactive-power.service
 
 [Service]
 Nice=-4

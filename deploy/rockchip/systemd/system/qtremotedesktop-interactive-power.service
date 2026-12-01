@@ -1,0 +1,16 @@
+[Unit]
+Description=Interactive desktop clock policy for live desktop capture
+StopWhenUnneeded=yes
+ConditionPathExists=/etc/qtremotedesktop/interactive-performance
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=qtremotedesktop-power
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I /opt/qtremotedesktop-codec/interactive-power.py apply
+ExecStopPost=/usr/bin/python3 -I /opt/qtremotedesktop-codec/interactive-power.py restore
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes

@@ -1,2 +1,4 @@
 /kms-source
 /__pycache__/
+/kms-updates
+/kms-damage-opencl.so
