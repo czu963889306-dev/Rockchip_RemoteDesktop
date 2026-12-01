@@ -16,7 +16,7 @@
 
 在瑞芯微 GNOME Wayland 会话中，打开网页的「画质 → 远端桌面缩放」，可以调整共享桌面的文字、图标和窗口大小。按钮列出当前活动显示模式支持的比例。此功能使用桌面用户的会话总线和系统 Python 的 `python3-gi`，适用于单个逻辑显示器。比例在当前 GNOME 会话中生效，重新连接网页也会读回实际值。[GNOME 显示配置接口](https://github.com/GNOME/mutter/blob/42.9/data/dbus-interfaces/org.gnome.Mutter.DisplayConfig.xml)
 
-这块 RK3576 上的 GNOME「设置」会在初始化相机组件时加载 Clutter。它继承桌面的 Mali 库路径后，在 `eglGetDisplay` 中崩溃，表现为图标转圈后窗口消失。以下命令让桌面图标、设置面板快捷方式和会话总线都用同一个启动器，仅为「设置」选用系统图形库。从仓库根目录执行即可。
+这块 RK3576 上的 GNOME「设置」会在初始化相机组件时加载 Clutter。它通过 `LD_LIBRARY_PATH` 继承桌面的 Mali 库路径，从左侧 Dock 打开时还会通过 `LD_PRELOAD` 强制加载同一套驱动，导致程序在 `eglGetDisplay` 中崩溃。以下命令安装的启动器会从「设置」进程的这两个变量中移除板卡私有图形库，让「设置」使用系统图形库。请在仓库根目录执行。
 
 ```sh
 sudo install -Dm755 deploy/rockchip/gnome/gnome-control-center /usr/local/bin/gnome-control-center

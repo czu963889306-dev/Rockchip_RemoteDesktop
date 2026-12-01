@@ -4,13 +4,24 @@ import sys
 
 # Cheese initializes Clutter before the Settings window opens. On this image
 # its EGL display is incompatible with the private Mali library used by Mutter.
+mali_dir = "/opt/rockchip/gnome-mali/lib"
 paths = os.environ.get("LD_LIBRARY_PATH", "").split(":")
-settings_paths = [p for p in paths if p.rstrip("/") != "/opt/rockchip/gnome-mali/lib"]
+settings_paths = [p for p in paths if p.rstrip("/") != mali_dir]
 if settings_paths != paths:
     if settings_paths:
         os.environ["LD_LIBRARY_PATH"] = ":".join(settings_paths)
     else:
         del os.environ["LD_LIBRARY_PATH"]
+
+# GNOME Shell also passes its own preloads to applications launched from the Dock.
+# The dynamic linker accepts both spaces and colons between preload entries.
+preloads = os.environ.get("LD_PRELOAD", "").replace(":", " ").split()
+settings_preloads = [p for p in preloads if os.path.dirname(os.path.normpath(p)) != mali_dir]
+if settings_preloads != preloads:
+    if settings_preloads:
+        os.environ["LD_PRELOAD"] = " ".join(settings_preloads)
+    else:
+        del os.environ["LD_PRELOAD"]
 
 program = "/usr/bin/gnome-control-center"
 os.execv(program, [program, *sys.argv[1:]])
