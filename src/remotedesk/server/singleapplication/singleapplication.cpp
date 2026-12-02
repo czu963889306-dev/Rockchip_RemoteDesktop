@@ -171,6 +171,10 @@ SingleApplication::SingleApplication(int& argc, char** argv)
     , m_bLockFailed(false)
     , m_pServer(Q_NULLPTR)
 {
+}
+
+void SingleApplication::initializeInstance()
+{
     // 先拷贝必要的资源到制定路径
     QString scripts = QString("%1/").arg(QCoreApplication::applicationDirPath());
     copyFiles(":/scripts/", scripts);

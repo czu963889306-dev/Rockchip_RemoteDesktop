@@ -316,6 +316,8 @@ int main(int argc, char* argv[])
     }
 
 #if !defined(Q_OS_ANDROID)
+    // --version 和 --help 在解析时直接退出，应在此之后才获取服务的单实例锁。
+    a.initializeInstance();
     if (a.isRunning()) {
         return 0;
     }

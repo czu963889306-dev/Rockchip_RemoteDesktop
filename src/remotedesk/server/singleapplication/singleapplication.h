@@ -27,6 +27,7 @@ class SingleApplication :
 public:
     SingleApplication(int& argc, char** argv);
     ~SingleApplication();
+    void initializeInstance();
 
 signals:
     void ftpConfigReceived(QString);
