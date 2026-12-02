@@ -1,8 +1,8 @@
-# 瑞芯微网页远程桌面
+# RockchipRemoteDesktop
 
-用浏览器操作瑞芯微 Linux 板卡 HDMI 上的 GNOME 桌面。网页和显示器共享同一个登录会话，在网页里打开的窗口、输入的文字也会出现在板卡屏幕上。网页鼠标由浏览器本地绘制，移动时立即跟手。点击、拖动产生的画面变化则从板卡回传。
+RockchipRemoteDesktop 是专为瑞芯微 RK 系列 Linux 板卡设计的通用网页远程桌面。用浏览器就能操作板卡 HDMI 显示器上的 GNOME 桌面。网页和显示器共享同一个登录会话，在网页里打开的窗口、输入的文字也会出现在板卡屏幕上。网页鼠标由浏览器本地绘制，移动时立即跟手。点击、拖动产生的画面变化则从板卡回传。
 
-本项目基于 QtRemoteDesktop，针对瑞芯微的显示控制器、RGA 图像加速器和 MPP 视频编码器优化。目前完成整套测试的板卡是 **RK3576**，运行 Ubuntu 22.04、ARM64 和 GNOME Wayland。
+**当前支持并已通过实机验证的芯片是 RK3576。** 测试环境为 Ubuntu 22.04（ARM64）和 GNOME Wayland，已验证 HDMI 桌面采集、RGA 缩放、MPP 硬件编码和网页鼠标操作。其他 RK 型号可使用同一套显示设备探测逻辑，仍需在对应板卡和驱动上验证。[其他瑞芯微板卡](#其他瑞芯微板卡)
 
 ## 打开网页桌面
 
@@ -29,6 +29,8 @@
 - **显示鼠标**　浏览器立即显示本地指针。板上的 GNOME 扩展在远程移动时隐藏 HDMI 上的重复指针，使用板卡本地鼠标时恢复显示。[鼠标扩展源码](deploy/rockchip/gnome/web-pointer@qtremotedesktop.local)
 
 ## 在板卡上部署
+
+使用 RK3576 和 Ubuntu 22.04（ARM64）时，可下载包含主程序和采集工具的发布包。下列步骤供从源码构建时使用。[下载 RK3576 发布包](https://github.com/czu963889306-dev/Rockchip_RemoteDesktop/releases/tag/rk3576-v1.5.6-r1)
 
 1. **构建桌面服务。** 在仓库根目录执行以下命令。第一行列出当前系统的编译依赖，补齐后执行第二行。用户服务模板从 `/opt/qtremotedesktop-host/QtRemoteDesktop` 启动程序，将编译产物 `bin/QtRemoteDesktop` 安装到该位置。[编译脚本](src/linux_build_script/build_linux.sh)
 

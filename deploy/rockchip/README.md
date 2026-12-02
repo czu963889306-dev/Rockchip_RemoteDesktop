@@ -1,6 +1,6 @@
-# RK3576 实机基线
+# RockchipRemoteDesktop 瑞芯微板卡部署与验证
 
-这份源码对应 Ubuntu 22.04、ARM64、GNOME Wayland 上运行的网页远程桌面。上游版本为 [QtRemoteDesktop 1.5.6](https://github.com/spygg/QtRemoteDesktop/tree/4530c0b3ae620573bdc70c66a9431a64ea94c3fa)。网页鼠标、帧边界解析和 WebRTC 时间戳的修改在 `src/remotedesk` 下。
+RockchipRemoteDesktop 面向瑞芯微 RK 系列 Linux 板卡。以下部署配置和测试数据来自已支持并完成实机验证的 **RK3576**，系统为 Ubuntu 22.04（ARM64），桌面为 GNOME Wayland。在其他 RK 板卡上部署时，先用 `kms-source` 确认活动显示输出，再验证目标镜像中的 RGA 缩放与 MPP 编码。[显示设备探测](#显示设备探测)
 
 | 仓库位置 | 实机用途 |
 | --- | --- |
