@@ -1,5 +1,9 @@
 # RockchipRemoteDesktop
 
+> **请在 AI 的帮助下进行部署。如果你是超级大佬，请无视这条提醒。**
+
+**[下载 RK3576 发布包（1.5.6-r2，ARM64）](https://github.com/czu963889306-dev/Rockchip_RemoteDesktop/releases/tag/rk3576-v1.5.6-r2)**
+
 RockchipRemoteDesktop 是专为瑞芯微 RK 系列 Linux 板卡设计的通用网页远程桌面。用浏览器就能操作板卡 HDMI 显示器上的 GNOME 桌面。网页和显示器共享同一个登录会话，在网页里打开的窗口、输入的文字也会出现在板卡屏幕上。网页鼠标由浏览器本地绘制，移动时立即跟手。点击、拖动产生的画面变化则从板卡回传。
 
 **当前支持并已通过实机验证的芯片是 RK3576。** 测试环境为 Ubuntu 22.04（ARM64）和 GNOME Wayland，已验证 HDMI 桌面采集、RGA 缩放、MPP 硬件编码和网页鼠标操作。其他 RK 型号可使用同一套显示设备探测逻辑，仍需在对应板卡和驱动上验证。[其他瑞芯微板卡](#其他瑞芯微板卡)
