@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 rem ============================================
-rem  QtRemoteDesktop Windows 64-bit one-key build (bat)
+rem  RockchipRemoteDesktop Windows 64-bit one-key build (bat)
 rem
 rem  Same project as build.bat, but built as a 64-bit binary and linked against
 rem  FFmpeg 6.1.2 instead of 3.4.8. Why a separate script:
@@ -16,7 +16,7 @@ rem  builds should pass -DFFMPEG_VERSION=6.1.2 instead (the same Qt 5.7
 rem  mingw53_32 toolchain works); nothing they use is modified by this script.
 rem
 rem  Output is kept fully separated so the two bitnesses never overwrite
-rem  each other: build64\  build_output64\  bin64\QtRemoteDesktop.exe
+rem  each other: build64\  build_output64\  bin64\RockchipRemoteDesktop.exe
 rem
 rem  Requires: Git Bash + 64-bit Qt MinGW kit + CMake + nasm (optional)
 rem  Auto-detected, override with env vars when needed:
@@ -39,7 +39,7 @@ set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS_EXE%" set "PS_EXE=powershell"
 
 echo ============================================
-echo  QtRemoteDesktop Windows 64-bit build (x64)
+echo  RockchipRemoteDesktop Windows 64-bit build (x64)
 echo  FFmpeg 6.1.2 + NVENC auto-probe
 echo ============================================
 echo.
@@ -50,7 +50,7 @@ set "EXIT_CODE=%ERRORLEVEL%"
 echo.
 if "%EXIT_CODE%"=="0" (
     echo [OK] Build succeeded!
-    echo Output: bin64^QtRemoteDesktop.exe
+    echo Output: bin64^RockchipRemoteDesktop.exe
 ) else (
     echo [FAILED] Build error, exit code %EXIT_CODE%
 )

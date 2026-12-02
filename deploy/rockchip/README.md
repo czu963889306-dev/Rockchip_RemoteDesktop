@@ -6,9 +6,18 @@ RockchipRemoteDesktop 面向瑞芯微 RK 系列 Linux 板卡。以下部署配�
 | --- | --- |
 | `codec/scanout.py` | 位于 `/opt/qtremotedesktop-codec/`，读取 KMS 显示输出，用 RGA 缩放和 MPP 编码 H.264 |
 | `systemd/system/` | 系统级采集 socket 和按连接启动的采集服务 |
-| `systemd/user/qtremotedesktop.service` | 桌面用户的服务，在 GNOME 会话内启动 `/opt/qtremotedesktop-host/QtRemoteDesktop` |
+| `systemd/user/qtremotedesktop.service` | 桌面用户的服务，在 GNOME 会话内启动 `/opt/qtremotedesktop-host/RockchipRemoteDesktop` |
 | `gnome/web-pointer@qtremotedesktop.local/` | GNOME Shell 扩展，网页控制鼠标时隐藏 HDMI 画面里的重复指针 |
 | `gnome/start-session` | 这块板的 GNOME 启动脚本，使用镜像提供的 Mali 库 |
+
+从 `rk3576-v1.5.6-r1` 升级时，在桌面用户的终端进入新发布包的解压目录，安装主程序并更新用户服务的启动路径。
+
+```sh
+sudo install -m 0755 RockchipRemoteDesktop /opt/qtremotedesktop-host/RockchipRemoteDesktop
+install -Dm644 deploy/rockchip/systemd/user/qtremotedesktop.service ~/.config/systemd/user/qtremotedesktop.service
+systemctl --user daemon-reload
+systemctl --user restart qtremotedesktop.service
+```
 
 采集端使用 FFmpeg `8.1.3-Jellyfin` 及与驱动匹配的用户态库。脚本从同一目录加载 `ffmpeg` 和 `lib/`，需要 `kmsgrab`、`scale_rkrga` 和 `h264_rkmpp`。基线实测使用 `/dev/dri/card0`，从 3840×2160 的桌面采集，网页高画质配置输出 1920×1080、48 FPS。
 

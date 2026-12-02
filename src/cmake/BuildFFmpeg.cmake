@@ -943,7 +943,7 @@ endif()
 
 # 使用 FFmpeg 头/库的目标都要排在 ffmpeg_ep 之后
 # （libmetartc8 直接包含 ${FFMPEG_INSTALL_DIR}/include，必须先有头文件）
-foreach(_ff_dep metartc8 VideoEncoder Rdpserver ${REMOTE_DESKTOP_TARGET})
+foreach(_ff_dep metartc8 VideoEncoder Rdpserver ${PROJECT_NAME})
     if(TARGET ${_ff_dep})
         add_dependencies(${_ff_dep} ffmpeg_ep)
     endif()

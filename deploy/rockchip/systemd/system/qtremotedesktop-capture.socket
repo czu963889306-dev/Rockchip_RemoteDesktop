@@ -1,5 +1,5 @@
 [Unit]
-Description=Local Rockchip capture socket for QtRemoteDesktop
+Description=Local Rockchip capture socket for RockchipRemoteDesktop
 
 [Socket]
 ListenStream=/run/qtremotedesktop-capture.sock

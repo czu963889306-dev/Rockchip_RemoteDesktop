@@ -38,7 +38,7 @@ jobs:
             ffmpeg: '6.1.2'
             # FFmpeg >= 5 源码树里没有 compat/nvenc，必须外部 nv-codec-headers
             nvcodec: 'n12.2.72.0'
-            artifact: QtRemoteDesktop-windows-x64.zip
+            artifact: RockchipRemoteDesktop-windows-x64.zip
           # Windows XP（32 位兼容产物）：Qt 5.7 是最后一个官方支持 XP 的版本；MSVC 运行库
           # 在 XP 上装不上，所以用 MinGW 5.3 32 位（产物无 VC 运行时依赖）。
           # Qt 5.7 在线仓库已下架、aqtinstall 不支持 5.9 以下，因此从离线安装包解包。
@@ -58,7 +58,7 @@ jobs:
             qt_tools: ''
             ffmpeg: '3.4.8'
             nvcodec: ''
-            artifact: QtRemoteDesktop-windows-xp.zip
+            artifact: RockchipRemoteDesktop-windows-xp.zip
           # Linux x86_64：ubuntu-22.04（较旧的 glibc，产物能回到更老的发行版）。
           # 直接复用仓库内的 build_linux.sh —— 它的依赖检查、NVENC/VAAPI 探测和
           # FFmpeg/openh264 构建顺序都在本机验证过，比在这里重写一遍 cmake 更可信。
@@ -75,7 +75,7 @@ jobs:
             qt_tools: ''
             ffmpeg: '6.1.2'
             nvcodec: 'n12.2.72.0'
-            artifact: QtRemoteDesktop-linux-x86_64.tar.gz
+            artifact: RockchipRemoteDesktop-linux-x86_64.tar.gz
 
     env:
       # 矩阵值不直接写进 run 块（GitHub 先做字符串替换，带空格的值会把命令行拆碎），
@@ -434,7 +434,7 @@ jobs:
           set -o pipefail
           # 首次构建要现编 FFmpeg + openh264 + metaRTC + srtp，几十分钟量级
           cmake --build build --parallel 3 2>&1 | tee build.log
-          ls -la bin/QtRemoteDesktop.exe
+          ls -la bin/RockchipRemoteDesktop.exe
 
       # Linux 调仓库自带脚本：依赖检查、硬编探测、FFmpeg 构建顺序都在本机验证过
       - name: Build (Linux)
@@ -448,7 +448,7 @@ jobs:
             2>&1 | tee build_linux.log
           echo "=== 硬编探测 ==="
           grep -E "NVENC|VAAPI|FFmpeg 版本|硬件" build_linux.log || true
-          ls -la bin/QtRemoteDesktop
+          ls -la bin/RockchipRemoteDesktop
 
       # ---------- 部署 + 打包 ----------
       - name: Package (Windows)
@@ -463,7 +463,7 @@ jobs:
           # --release 会把 platforms/imageformats 整组跳过（实测 Plugins: 为空，
           # 随后报 "Unable to find the platform plugin" 并以 1 退出）。
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --no-translations `
-              --no-opengl-sw --no-compiler-runtime "bin\QtRemoteDesktop.exe" 2>&1 | Tee-Object deploy.log
+              --no-opengl-sw --no-compiler-runtime "bin\RockchipRemoteDesktop.exe" 2>&1 | Tee-Object deploy.log
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::windeployqt 失败"; exit 1 }
           # 32 位（Qt 5.7 + mingw530）产物被 windeployqt 判成 debug：它对 MinGW 只看
           # IMAGE_FILE_DEBUG_STRIPPED，而 5.3 的 binutils 不给无调试信息的 exe 置该位。
@@ -514,7 +514,7 @@ jobs:
           if ($bad.Count) { Write-Host "::error::PE 位宽不一致: $($bad -join ', ')"; exit 1 }
           # 部署结果必须真能启动：缺 Qt 库/平台插件时 --version 就会失败，
           # 别把坏包发出去（Windows 上加载失败没有 stderr，只能靠退出码）
-          $out = & (Join-Path (Get-Location) 'bin\QtRemoteDesktop.exe') --version 2>&1
+          $out = & (Join-Path (Get-Location) 'bin\RockchipRemoteDesktop.exe') --version 2>&1
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::部署后启动失败: $out"; exit 1 }
           Write-Host "VERSION: $out"
           Get-ChildItem bin | Select-Object Name, Length
@@ -529,7 +529,7 @@ jobs:
           {
             DIST=dist
             rm -rf "$DIST" && mkdir -p "$DIST/lib"
-            cp bin/QtRemoteDesktop "$DIST/"
+            cp bin/RockchipRemoteDesktop "$DIST/"
             # 插件按 Qt 标准布局放在可执行文件同级（main.cpp 的 ensureQtPluginPath
             # 也会按 argv[0] 目录再兜一次）
             for g in platforms imageformats platforminputcontexts xcbglintegrations styles; do
@@ -561,7 +561,7 @@ jobs:
             seen=""
             # 从原始 Qt 安装位置出发：刚拷进 $DIST 的插件还没有 RUNPATH，
             # 对它们做 ldd 会落到宿主 Qt 上，BFS 会提前断链漏库
-            queue=$({ qtlibs "$DIST/QtRemoteDesktop"
+            queue=$({ qtlibs "$DIST/RockchipRemoteDesktop"
                       qtlibs "$QT_ROOT_DIR"/plugins/{platforms,imageformats,platforminputcontexts,xcbglintegrations,styles}/*.so
                     } | sort -u)
             while [ -n "$queue" ]; do
@@ -576,7 +576,7 @@ jobs:
               queue="$next"
             done
             # 运行时搜索路径：exe → $ORIGIN/lib，lib/* → $ORIGIN，插件 → $ORIGIN/../lib
-            patchelf --set-rpath '$ORIGIN/lib' "$DIST/QtRemoteDesktop"
+            patchelf --set-rpath '$ORIGIN/lib' "$DIST/RockchipRemoteDesktop"
             for f in "$DIST"/lib/*; do patchelf --set-rpath '$ORIGIN' "$f" 2>/dev/null || true; done
             for d in "$DIST"/platforms "$DIST"/imageformats "$DIST"/platforminputcontexts "$DIST"/xcbglintegrations "$DIST"/styles; do
               [ -d "$d" ] || continue
@@ -584,14 +584,14 @@ jobs:
             done
             echo "=== staged ==="
             du -sh "$DIST"; ls "$DIST"; ls "$DIST/lib" | head -40 || true
-            miss=$(LD_LIBRARY_PATH= ldd "$DIST/QtRemoteDesktop" | grep 'not found' || true)
+            miss=$(LD_LIBRARY_PATH= ldd "$DIST/RockchipRemoteDesktop" | grep 'not found' || true)
             echo "=== 未解析依赖: ${miss:-none} ==="
             [ -z "$miss" ] || { echo "::error::打包后仍有未解析依赖"; exit 1; }
             # ldd 会顺着系统 Qt 找到库，断链也能「解析成功」，必须单独确认
             # Qt 相关依赖全部落在 $DIST/lib 里，否则包里跑起来实际用的是宿主 Qt。
             # 必须清掉 LD_LIBRARY_PATH：install-qt-action 把它设成了宿主 Qt 的 lib，
             # 不清的话这里永远只能解析到宿主 Qt（误报），冒烟测试也没测到打包内容
-            escape=$(LD_LIBRARY_PATH= ldd "$DIST/QtRemoteDesktop" "$DIST"/imageformats/*.so "$DIST"/platforms/*.so 2>/dev/null \
+            escape=$(LD_LIBRARY_PATH= ldd "$DIST/RockchipRemoteDesktop" "$DIST"/imageformats/*.so "$DIST"/platforms/*.so 2>/dev/null \
                      | awk '/Qt[56]/ {print $1, $3}' | grep -v "$DIST" | sort -u || true)
             echo "=== 落到宿主 Qt 的依赖: ${escape:-none} ==="
             [ -z "$escape" ] || { echo "::error::打包缺 Qt 库，运行时会回落到宿主 Qt"; exit 1; }
@@ -599,7 +599,7 @@ jobs:
             # 先关 -e 再取 PIPESTATUS，否则失败时直接退出，来不及给出 error 标注
             set +e
             LD_LIBRARY_PATH= QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH="$DIST" \
-              "$DIST/QtRemoteDesktop" --version 2>&1 | tee smoke.log
+              "$DIST/RockchipRemoteDesktop" --version 2>&1 | tee smoke.log
             rc=${PIPESTATUS[0]}
             set -e
             [ "$rc" -eq 0 ] || { echo "::error::打包后冒烟启动失败 (rc=$rc)"; exit 1; }
@@ -680,8 +680,8 @@ jobs:
     env:
       QT_VERSION: '5.15.2'
       FFMPEG_VER: '6.1.2'
-      ARTIFACT_NAME: QtRemoteDesktop-macos-${{ matrix.cfg.arch }}.tar.gz
-      APP_BUNDLE: bin/QtRemoteDesktop.app
+      ARTIFACT_NAME: RockchipRemoteDesktop-macos-${{ matrix.cfg.arch }}.tar.gz
+      APP_BUNDLE: bin/RockchipRemoteDesktop.app
 
     steps:
       - name: Checkout
@@ -847,7 +847,7 @@ jobs:
             # 平台插件没进去的包在目标机上直接起不来（"failed to load cocoa"）
             ls "$APP_BUNDLE/Contents/PlugIns/platforms/" | tee -a deploy.log
             # 架构必须是本腿目标架构：混进 x86_64/arm64 就说明 Qt 来源和 runner 不匹配
-            lipo -archs "$APP_BUNDLE/Contents/MacOS/QtRemoteDesktop" | tee -a deploy.log
+            lipo -archs "$APP_BUNDLE/Contents/MacOS/RockchipRemoteDesktop" | tee -a deploy.log
 
             # 冒烟要一个不需要 WindowServer 的 platform 插件。macdeployqt 只搬 cocoa，
             # 它写的 qt.conf 又把插件搜索限制在包内，所以包外的 offscreen 根本不会被找到
@@ -984,7 +984,7 @@ jobs:
             echo "=== 规范化包内 install name ==="
             machos | while read -r f; do
               # 主程序自己的 id 按惯例就是它的构建机路径，不参与 dyld 解析，别动
-              [ "$f" = "$APP_BUNDLE/Contents/MacOS/QtRemoteDesktop" ] && continue
+              [ "$f" = "$APP_BUNDLE/Contents/MacOS/RockchipRemoteDesktop" ] && continue
               id=$(own_id "$f")
               case "$id" in
                 /*) ;;
@@ -1056,7 +1056,7 @@ jobs:
               printf '%s\n' "$left_rpath" | sed 's/^/  /'
               exit 1
             fi
-            otool -L "$APP_BUNDLE/Contents/MacOS/QtRemoteDesktop" | tee deps_after.log
+            otool -L "$APP_BUNDLE/Contents/MacOS/RockchipRemoteDesktop" | tee deps_after.log
 
             # 代码签名：TCC（屏幕录制/辅助功能）的授权记录是绑在签名的 Designated
             # Requirement 上的，未签名的包每次重编都要重新勾一次；x86_64 虽然不签也
@@ -1077,7 +1077,7 @@ jobs:
               otool -L "$SMOKE_FILE" | sed 's/^/  /'
               set +e
               QT_DEBUG_PLUGINS=1 QT_QPA_PLATFORM="$SMOKE_QPA" \
-                "$APP_BUNDLE/Contents/MacOS/QtRemoteDesktop" --version 2>&1 | tee smoke.log
+                "$APP_BUNDLE/Contents/MacOS/RockchipRemoteDesktop" --version 2>&1 | tee smoke.log
               rc=${PIPESTATUS[0]}
               set -e
               if [ "$rc" -eq 0 ]; then
@@ -1101,7 +1101,7 @@ jobs:
             rm -rf logs server_config.json
 
             # .app 的符号链接和权限必须原样保留 → 打成 tar（不用 zip）
-            tar -czf "$ARTIFACT_NAME" -C bin QtRemoteDesktop.app
+            tar -czf "$ARTIFACT_NAME" -C bin RockchipRemoteDesktop.app
             ls -la "$ARTIFACT_NAME"
           } 2>&1 | tee package.log
 
@@ -1169,7 +1169,7 @@ jobs:
       ANDROID_BUILD_TOOLS: '37.0.0'
       ANDROID_PLATFORM: 'android-36'
       ANDROID_NDK_VER: '27.1.12297006'
-      ARTIFACT_NAME: QtRemoteDesktop-android-arm64-v8a.apk
+      ARTIFACT_NAME: RockchipRemoteDesktop-android-arm64-v8a.apk
 
     steps:
       - name: Checkout
@@ -1346,7 +1346,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           # 只认脚本 zipalign+apksigner 之后落地的正式名字；android-build 目录里还有
-          # gradle 自己产出的 -unsigned 和 androiddeployqt 拷的 QtRemoteDesktop.apk，
+          # gradle 自己产出的 -unsigned 和 androiddeployqt 拷的 RockchipRemoteDesktop.apk，
           # 那两个装了会报 INSTALL_PARSE_FAILED_NOT_APK
           $apk = Get-ChildItem -Path build_android -Filter 'android-build-release.apk' -Recurse -ErrorAction SilentlyContinue |
                  Sort-Object LastWriteTime -Descending | Select-Object -First 1

@@ -88,7 +88,7 @@ portal 路径补验（同一台机器，`QTRD_FORCE_PORTAL=1`，2026-11-07）
 2. **非 GNOME 合成器走 portal**：首次（以及 GNOME 41.2 这类不支持持久化的后端上每次启动）都需要用户在共享选择窗口确认。拒绝后代理以 0 退出（退出码 0 不触发 `Restart=on-failure`），服务保持回落画面；重试只发生在下次代理启动——重新登录或手工 `systemctl --user start remotedesk-agent`，**新的客户端 attach 不会自动重试**。portal 路径只在 GNOME 后端实测过，wlr/KDE 未验证。
 3. **代理 hello 的初始几何值**：`WaylandCapturer` 初次上报可能是 1920×1080，首帧到达后立即校正为真实 800×600，并同步更新输入映射；无需人工干预，但连接最初 1 帧内不要依赖该值。
 4. **uinput 只能按物理键码注入**：非 ASCII 文本无法写入 Wayland 合成器，代理会告警一次并丢弃（不静默失败）。
-5. **依赖 systemd user manager 与 `graphical-session.target`**：非 systemd 管理的图形会话（如手工 `startx`）不会自动启动代理，需要手工运行 `QtRemoteDesktop --session-agent`。
+5. **依赖 systemd user manager 与 `graphical-session.target`**：非 systemd 管理的图形会话（如手工 `startx`）不会自动启动代理，需要手工运行 `RockchipRemoteDesktop --session-agent`。
 6. **手工 stop 后不 start**：root 会一直停留在 Xvnc 回落，直到代理再次启动。
 7. portal 授权 token 路径：`$XDG_STATE_HOME/remotedesk/portal_token`（0600，默认 `~/.local/state/remotedesk/portal_token`），所在目录 0700。只有后端确实返回 `restore_token` 时才写文件；GNOME 41.2（`xdg-desktop-portal-gnome`）未实现持久授权，本机该目录为空、每次启动都会重新弹窗。
 

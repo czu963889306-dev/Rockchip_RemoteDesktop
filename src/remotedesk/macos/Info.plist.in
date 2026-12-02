@@ -23,9 +23,9 @@
     <!-- 抓屏 / 键鼠注入的 TCC 授权文案。缺这些键时系统直接拒绝，且连提示都没有，
          用户端表现为“连上了但画面全黑 / 键盘没反应”，很难排查。 -->
     <key>NSScreenCaptureUsageDescription</key>
-    <string>QtRemoteDesktop captures your screen so it can be shared with a remote viewer.</string>
+    <string>RockchipRemoteDesktop captures your screen so it can be shared with a remote viewer.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>QtRemoteDesktop needs to control other applications for remote input injection.</string>
+    <string>RockchipRemoteDesktop needs to control other applications for remote input injection.</string>
 
     <!-- 远程控制端程序：默认不抢 Dock/菜单栏焦点。 -->
     <key>LSBackgroundOnly</key>

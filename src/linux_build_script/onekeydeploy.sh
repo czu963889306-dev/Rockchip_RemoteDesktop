@@ -192,10 +192,10 @@ done
 
 if [ -n "$OSSL_DIR" ]; then
     LD_LIBRARY_PATH="$OSSL_DIR:$dirname/libs:$LD_LIBRARY_PATH"
-    echo "[QtRemoteDesktop] OpenSSL: $OSSL_DIR (libssl.so.$VERS)" >&2
+    echo "[RockchipRemoteDesktop] OpenSSL: $OSSL_DIR (libssl.so.$VERS)" >&2
 else
     LD_LIBRARY_PATH="$dirname/libs:$LD_LIBRARY_PATH"
-    echo "[QtRemoteDesktop] WARN: 未找到与可执行文件匹配的 OpenSSL (libssl.so.$VERS)，TLS 可能不可用" >&2
+    echo "[RockchipRemoteDesktop] WARN: 未找到与可执行文件匹配的 OpenSSL (libssl.so.$VERS)，TLS 可能不可用" >&2
 fi
 export LD_LIBRARY_PATH
 cd "$dirname/"

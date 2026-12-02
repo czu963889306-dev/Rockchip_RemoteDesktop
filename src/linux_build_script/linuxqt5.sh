@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# QtRemoteDesktop Linux 构建入口（Qt5 / 兼容旧命令）
+# RockchipRemoteDesktop Linux 构建入口（Qt5 / 兼容旧命令）
 #
 # 旧实现存在三个问题，已废弃并改为转发到 build_linux.sh：
 #   1) 不解析 -Q 参数：QT_PREFIX 恒为空，detect_qt() 只能靠 locate/PATH 碰运气，

@@ -1,4 +1,4 @@
-# Android arm64-v8a FFmpeg 交叉编译（供 QtRemoteDesktop Android 端 H.264 硬编使用）
+# Android arm64-v8a FFmpeg 交叉编译（供 RockchipRemoteDesktop Android 端 H.264 硬编使用）
 #
 # 目标产物：build_output/ffmpeg_install-6.1.2-android-arm64
 #   - 只编静态库 libavcodec/libavutil/libswscale

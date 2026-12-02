@@ -315,8 +315,6 @@ if(WIN32)
     add_definitions(-D_WIN32_WINNT=0x0601)
 endif()
 
-# 现有 systemd 服务和各平台打包脚本使用这个可执行目标名。
-set(REMOTE_DESKTOP_TARGET QtRemoteDesktop)
 add_subdirectory(remotedesk)
 
 # FFmpeg 现编（缺产物时）：放在业务目标之后，才能依赖 openh264_ep 并挂到

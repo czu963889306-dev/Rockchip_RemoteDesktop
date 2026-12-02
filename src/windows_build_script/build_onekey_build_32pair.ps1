@@ -1,4 +1,4 @@
-# QtRemoteDesktop - Windows 32-bit PAIRED build (one command, two packages).
+# RockchipRemoteDesktop - Windows 32-bit PAIRED build (one command, two packages).
 #
 #   build_win7_612 + bin_win7_612  ->  FFmpeg 6.1.2   (Win7 / 8 / 10 / 11, 32-bit)
 #   build_xp_348  + bin_xp_348    ->  FFmpeg 3.4.8   (Windows XP, 32-bit)
@@ -6,7 +6,7 @@
 # =============================================================================
 # BUILD RULES (do not reorder, do not skip; a broken archive silently ships a
 # package without FFmpeg - that is exactly what happened on 2026-11-04:
-# bin_xp_348\QtRemoteDesktop.exe was 7,394,065 bytes instead of ~10.2 MB because
+# bin_xp_348\RockchipRemoteDesktop.exe was 7,394,065 bytes instead of ~10.2 MB because
 # it linked the 6.1.2 libVideoEncoder.a produced by the Win7 tree).
 #
 #   R1  Order: Win7 (FFmpeg 6.1.2) FIRST, XP (FFmpeg 3.4.8) SECOND.
@@ -86,7 +86,7 @@ $allTargets = @(
 $targets = if ($Target -eq 'both') { $allTargets } else { $allTargets | Where-Object { $_.Name -eq $Target } }
 
 Write-Host "=============================================="
-Write-Host "  QtRemoteDesktop 32-bit Paired Build"
+Write-Host "  RockchipRemoteDesktop 32-bit Paired Build"
 Write-Host "  order: Win7 (6.1.2) -> XP (3.4.8)"
 Write-Host "=============================================="
 Write-Host ""
@@ -353,7 +353,7 @@ foreach ($t in $targets) {
     } else {
         Join-Path $sharedOut "ffmpeg_install-$($t.FfmpegVersion)"
     }
-    $exe = Join-Path $binDir 'QtRemoteDesktop.exe'
+    $exe = Join-Path $binDir 'RockchipRemoteDesktop.exe'
 
     Write-Host ""
     Write-Host "----------------------------------------------------------------"

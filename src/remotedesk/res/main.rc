@@ -22,12 +22,12 @@ BEGIN
         BLOCK "000004b0"
         BEGIN
             VALUE "CompanyName", ""
-            VALUE "FileDescription", "QtRemoteDesktop"
+            VALUE "FileDescription", "RockchipRemoteDesktop"
             VALUE "FileVersion", RD_STR(APP_VER_PLAIN)
             VALUE "LegalCopyright", "Copyright (C) 2020"
-            VALUE "InternalName", "QtRemoteDesktop App"
-            VALUE "OriginalFilename", "QtRemoteDesktop.exe"
-            VALUE "ProductName", "QtRemoteDesktop"
+            VALUE "InternalName", "RockchipRemoteDesktop App"
+            VALUE "OriginalFilename", "RockchipRemoteDesktop.exe"
+            VALUE "ProductName", "RockchipRemoteDesktop"
             VALUE "ProductVersion", RD_STR(APP_VER_PLAIN)
         END
     END

@@ -30,9 +30,9 @@ RockchipRemoteDesktop 是专为瑞芯微 RK 系列 Linux 板卡设计的通用�
 
 ## 在板卡上部署
 
-使用 RK3576 和 Ubuntu 22.04（ARM64）时，可下载包含主程序和采集工具的发布包。下列步骤供从源码构建时使用。[下载 RK3576 发布包](https://github.com/czu963889306-dev/Rockchip_RemoteDesktop/releases/tag/rk3576-v1.5.6-r1)
+使用 RK3576 和 Ubuntu 22.04（ARM64）时，可下载包含主程序和采集工具的发布包。下列步骤供从源码构建时使用。[下载 RK3576 发布包](https://github.com/czu963889306-dev/Rockchip_RemoteDesktop/releases/tag/rk3576-v1.5.6-r2)
 
-1. **构建桌面服务。** 在仓库根目录执行以下命令。第一行列出当前系统的编译依赖，补齐后执行第二行。用户服务模板从 `/opt/qtremotedesktop-host/QtRemoteDesktop` 启动程序，将编译产物 `bin/QtRemoteDesktop` 安装到该位置。[编译脚本](src/linux_build_script/build_linux.sh)
+1. **构建桌面服务。** 在仓库根目录执行以下命令。第一行列出当前系统的编译依赖，补齐后执行第二行。用户服务模板从 `/opt/qtremotedesktop-host/RockchipRemoteDesktop` 启动程序，将编译产物 `bin/RockchipRemoteDesktop` 安装到该位置。[编译脚本](src/linux_build_script/build_linux.sh)
 
    ```sh
    bash src/linux_build_script/build_linux.sh --check-deps

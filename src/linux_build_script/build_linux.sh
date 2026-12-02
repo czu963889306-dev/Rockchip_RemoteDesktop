@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# QtRemoteDesktop Linux 一键编译脚本
+# RockchipRemoteDesktop Linux 一键编译脚本
 # 与 Windows 构建对应：FFmpeg（默认 6.1.2，见 FFMPEG_VERSION）+ openh264 源码编译，
 # 产物全部输出到
 #   <repo>/build    (cmake 中间目录)
@@ -895,9 +895,9 @@ EXE_DIR=""
 
 verify() {
     step "5/5 验证产物"
-    local exe="$BIN_DIR/QtRemoteDesktop"
+    local exe="$BIN_DIR/RockchipRemoteDesktop"
     if [ ! -f "$exe" ]; then
-        exe=$(find "$BIN_DIR" "$OUT_DIR" -name "QtRemoteDesktop" -type f 2>/dev/null | head -1)
+        exe=$(find "$BIN_DIR" "$OUT_DIR" -name "RockchipRemoteDesktop" -type f 2>/dev/null | head -1)
     fi
     if [ -z "$exe" ] || [ ! -f "$exe" ]; then
         echo "错误: 未找到可执行文件" >&2
@@ -915,7 +915,7 @@ verify() {
 
 # ---------------- 6. 复制 onekeydeploy.sh 到可执行目录 ----------------
 # 编译成功后，把一键打包脚本放到可执行文件旁边，方便直接执行：
-#   cd <可执行目录> && ./onekeydeploy.sh QtRemoteDesktop
+#   cd <可执行目录> && ./onekeydeploy.sh RockchipRemoteDesktop
 deploy_onekey() {
     local src="$SCRIPT_DIR/onekeydeploy.sh"
     if [ ! -f "$src" ]; then

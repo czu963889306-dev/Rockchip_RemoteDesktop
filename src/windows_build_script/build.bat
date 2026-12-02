@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 rem ============================================
-rem  QtRemoteDesktop Windows one-key build (bat)
+rem  RockchipRemoteDesktop Windows one-key build (bat)
 rem  Requires: Git Bash + Qt (MinGW) + CMake
 rem
 rem  Dependencies / install hints:
@@ -53,7 +53,7 @@ set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS_EXE%" set "PS_EXE=powershell"
 
 echo ========================================
-echo  QtRemoteDesktop Windows one-key build
+echo  RockchipRemoteDesktop Windows one-key build
 echo ========================================
 echo.
 
@@ -63,7 +63,7 @@ set "EXIT_CODE=%ERRORLEVEL%"
 echo.
 if "%EXIT_CODE%"=="0" (
     echo [OK] Build succeeded!
-    echo Output: bin\QtRemoteDesktop.exe
+    echo Output: bin\RockchipRemoteDesktop.exe
 ) else (
     echo [FAILED] Build error, exit code %EXIT_CODE%
 )

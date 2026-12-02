@@ -282,7 +282,7 @@ int main(int argc, char* argv[])
 
     // 命令行解析放在单实例判断之前：已有实例运行时 --help/--version 仍可用
     QCommandLineParser parser;
-    parser.setApplicationDescription("Qt Remote Desktop Server — 跨平台远程桌面服务端"
+    parser.setApplicationDescription("RockchipRemoteDesktop — 跨平台远程桌面服务端"
                                      "（HTTP/WS + 可选 SSL，JPEG/H.264 推流，WebRTC/WebCodecs）");
     parser.addHelpOption();
     parser.addVersionOption();

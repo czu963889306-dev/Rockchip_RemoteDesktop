@@ -1,7 +1,7 @@
 #!/bin/bash
 #!/bin/bash
 # ============================================================================
-# QtRemoteDesktop macOS 一键编译脚本
+# RockchipRemoteDesktop macOS 一键编译脚本
 #
 # 平台现状（2026-11 补齐 Apple 分支后）：
 #   - server/service：service_mac.cpp 提供 platformMain（macOS 无自装后台服务模式，
@@ -15,7 +15,7 @@
 #     屏幕录制 + 辅助功能，否则画面全黑、按键无反应。.app bundle 的
 #     Info.plist 已带 NSScreenCaptureUsageDescription，构建见 .github/workflows/release.yml。
 #   - 已知限制：日志/配置仍写在 applicationDirPath() 下，打包成 .app 时会落到
-#     QtRemoteDesktop.app/Contents/MacOS/ 里（不影响功能，但不好找）。
+#     RockchipRemoteDesktop.app/Contents/MacOS/ 里（不影响功能，但不好找）。
 #
 # 与 Linux/Windows 构建对应：FFmpeg（默认 6.1.2，见 FFMPEG_VERSION）+ openh264 源码编译，产物输出到
 #   <repo>/build    (cmake 中间目录)
@@ -250,10 +250,10 @@ cmake_build() {
 verify() {
     step "5/5 验证产物"
     # APPLE 目标是 .app bundle（见 remotedesk/CMakeLists.txt 的 MACOSX_BUNDLE）
-    local app="$BIN_DIR/QtRemoteDesktop.app"
-    local exe="$app/Contents/MacOS/QtRemoteDesktop"
+    local app="$BIN_DIR/RockchipRemoteDesktop.app"
+    local exe="$app/Contents/MacOS/RockchipRemoteDesktop"
     if [ ! -f "$exe" ]; then
-        exe=$(find "$BIN_DIR" "$OUT_DIR" -name "QtRemoteDesktop" -type f 2>/dev/null | head -1)
+        exe=$(find "$BIN_DIR" "$OUT_DIR" -name "RockchipRemoteDesktop" -type f 2>/dev/null | head -1)
         app=""
     fi
     if [ -z "$exe" ] || [ ! -f "$exe" ]; then
@@ -281,7 +281,7 @@ verify() {
 }
 
 echo "=============================================="
-echo " macOS 构建：产物是 .app bundle（$BIN_DIR/QtRemoteDesktop.app）"
+echo " macOS 构建：产物是 .app bundle（$BIN_DIR/RockchipRemoteDesktop.app）"
 echo " 首次运行需在「系统设置 → 隐私与安全性」勾选屏幕录制 + 辅助功能。"
 echo "=============================================="
 
@@ -304,5 +304,5 @@ verify
 
 echo ""
 echo "=============================================="
-echo " 一键编译完成！产物: $BIN_DIR/QtRemoteDesktop.app"
+echo " 一键编译完成！产物: $BIN_DIR/RockchipRemoteDesktop.app"
 echo "=============================================="

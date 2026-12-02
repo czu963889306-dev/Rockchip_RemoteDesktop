@@ -1,5 +1,5 @@
 # ============================================================================
-# QtRemoteDesktop Android one-key build (Qt 6 + arm64-v8a)
+# RockchipRemoteDesktop Android one-key build (Qt 6 + arm64-v8a)
 #
 # Produces a signed APK from src/ with:
 #   Qt 6.x android_arm64_v8a kit, ANDROID_ABI=arm64-v8a,

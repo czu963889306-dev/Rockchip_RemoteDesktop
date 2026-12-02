@@ -2942,7 +2942,7 @@ int LinuxService::install(int argc, char* argv[])
     else if (argv[0] && argv[0][0])
         snprintf(exePath, sizeof(exePath), "%s", argv[0]);
     else
-        snprintf(exePath, sizeof(exePath), "/usr/local/bin/QtRemoteDesktop");
+        snprintf(exePath, sizeof(exePath), "/usr/local/bin/RockchipRemoteDesktop");
 
     // 权限自查：unit 要写进 /etc/systemd/system，服务要交给 systemd 拉起，两者都得是
     // root。非 root 以前只是把 unit 落在当前目录 + 打印提示，现在直接提权重跑同参数。

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 rem ==========================================================
-rem  QtRemoteDesktop Android one-key build (Qt 6, arm64-v8a)
+rem  RockchipRemoteDesktop Android one-key build (Qt 6, arm64-v8a)
 rem
 rem  Wraps build_android.ps1. One command produces a debug APK:
 rem      src\android_build_script\build_android.bat
@@ -21,7 +21,7 @@ set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS_EXE%" set "PS_EXE=powershell"
 
 echo ==========================================================
-echo  QtRemoteDesktop Android build (Qt 6 / arm64-v8a)
+echo  RockchipRemoteDesktop Android build (Qt 6 / arm64-v8a)
 echo  FFmpeg=ON (arm64-v8a, MediaCodec)  WebRTC=OFF  ThirdParty=OFF
 echo ==========================================================
 echo.

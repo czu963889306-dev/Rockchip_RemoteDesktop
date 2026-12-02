@@ -1,10 +1,10 @@
 @echo off
 setlocal EnableExtensions
 rem ============================================
-rem  QtRemoteDesktop Windows 32-bit paired build (bat)
+rem  RockchipRemoteDesktop Windows 32-bit paired build (bat)
 rem  ONE COMMAND -> TWO PACKAGES:
-rem    bin_win7_612\QtRemoteDesktop.exe   FFmpeg 6.1.2  (Win7 / 8 / 10 / 11 32-bit)
-rem    bin_xp_348\QtRemoteDesktop.exe     FFmpeg 3.4.8  (Windows XP)
+rem    bin_win7_612\RockchipRemoteDesktop.exe   FFmpeg 6.1.2  (Win7 / 8 / 10 / 11 32-bit)
+rem    bin_xp_348\RockchipRemoteDesktop.exe     FFmpeg 3.4.8  (Windows XP)
 rem
 rem  BUILD RULES enforced by build_onekey_build_32pair.ps1:
 rem    R1  Win7 (6.1.2) is built FIRST, XP (3.4.8) SECOND.
@@ -37,7 +37,7 @@ set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS_EXE%" set "PS_EXE=powershell"
 
 echo ========================================
-echo  QtRemoteDesktop 32-bit paired build
+echo  RockchipRemoteDesktop 32-bit paired build
 echo  order: Win7 (FFmpeg 6.1.2) -^> XP (FFmpeg 3.4.8)
 echo ========================================
 echo.

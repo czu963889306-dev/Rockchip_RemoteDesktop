@@ -1,4 +1,4 @@
-# One-Key Build Script for QtRemoteDesktop
+# One-Key Build Script for RockchipRemoteDesktop
 # Usage: Run this script in PowerShell as Administrator
 # All project paths are derived relative to this script's location.
 #
@@ -39,7 +39,7 @@
 $ErrorActionPreference = 'Stop'
 
 Write-Host "========================================"
-Write-Host "  QtRemoteDesktop One-Key Build Script"
+Write-Host "  RockchipRemoteDesktop One-Key Build Script"
 Write-Host "========================================"
 Write-Host ""
 
@@ -345,7 +345,7 @@ Write-Host "========================================"
 Write-Host "  Build Complete!"
 Write-Host "========================================"
 Write-Host ""
-$exePath = Join-Path $repoRoot 'bin\QtRemoteDesktop.exe'
+$exePath = Join-Path $repoRoot 'bin\RockchipRemoteDesktop.exe'
 if (-not (Test-Path -LiteralPath $exePath)) { throw "package missing after build: $exePath" }
 Write-Host "Output : $exePath"
 Write-Host "FFmpeg : $ffmpegVersion"

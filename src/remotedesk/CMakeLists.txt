@@ -26,8 +26,8 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CX
 endif()
 
 # Release 默认不内嵌调试信息（不再加 -g），以减小发布体积。
-# 改为在构建后把 DWARF 调试符号拆到独立的 QtRemoteDesktop.debug 文件，并对主程序
-# strip。崩溃转储仍可用 addr2line -e QtRemoteDesktop.debug <addr>（或借助 .gnu_debuglink
+# 改为在构建后把 DWARF 调试符号拆到独立的 RockchipRemoteDesktop.debug 文件，并对主程序
+# strip。崩溃转储仍可用 addr2line -e RockchipRemoteDesktop.debug <addr>（或借助 .gnu_debuglink
 # 自动定位）解析调用栈，不损失线上排障能力。Debug 构建保留内嵌符号，便于本地调试。
 # （实际拆分动作见下方 add_executable 之后的 POST_BUILD 步骤）
 
@@ -87,13 +87,13 @@ if(WIN32)
 endif()
 
 if(ANDROID AND QT_VERSION_MAJOR EQUAL 6)
-    qt_add_executable(${REMOTE_DESKTOP_TARGET}
+    qt_add_executable(${PROJECT_NAME}
         MANUAL_FINALIZATION
         ${SOURCES}
         ${RESOURCES}
     )
 else()
-    add_executable(${REMOTE_DESKTOP_TARGET}
+    add_executable(${PROJECT_NAME}
         ${SOURCES}
         ${RESOURCES}
     )
@@ -102,17 +102,17 @@ endif()
 if(APPLE)
     # 打包成 .app：TCC（屏幕录制、辅助功能、输入监控）的授权是绑在
     # CFBundleIdentifier 上的，裸可执行文件每次重编译都会丢授权、要重新勾。
-    set_target_properties(${REMOTE_DESKTOP_TARGET} PROPERTIES
+    set_target_properties(${PROJECT_NAME} PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/macos/Info.plist.in"
-        MACOSX_BUNDLE_BUNDLE_NAME "QtRemoteDesktop"
+        MACOSX_BUNDLE_BUNDLE_NAME "RockchipRemoteDesktop"
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.radiometer.remotedesktop"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
 endif()
 
-target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE
+target_link_libraries(${PROJECT_NAME} PRIVATE
     AuthManager
     FileTransferService
     InputManager
@@ -127,43 +127,43 @@ target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE
     radiometer_breakpad
 )
 
-# Release 构建后拆分调试符号：生成 QtRemoteDesktop.debug 并 strip 主程序。
+# Release 构建后拆分调试符号：生成 RockchipRemoteDesktop.debug 并 strip 主程序。
 # Debug 构建跳过（保留内嵌符号）。
 # [R1] 仅工具链提供 objcopy（GNU/MinGW）时执行：MSVC 下 CMAKE_OBJCOPY 为空，
 # 旧实现无条件展开 → 构建失败。MSVC 的符号拆分由 /DEBUG+PDB 原生处理，无需此步。
 # Apple 同理要排除：Xcode 工具链里的 llvm-objcopy 虽然能被 CMake 探测到，但
 # --only-keep-debug/--add-gnu-debuglink 是 ELF 专用，对 Mach-O 直接报错。
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_OBJCOPY AND NOT APPLE)
-    add_custom_command(TARGET ${REMOTE_DESKTOP_TARGET} POST_BUILD
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMAND ${CMAKE_OBJCOPY} --only-keep-debug
-                $<TARGET_FILE:${REMOTE_DESKTOP_TARGET}>
-                $<TARGET_FILE:${REMOTE_DESKTOP_TARGET}>.debug
+                $<TARGET_FILE:${PROJECT_NAME}>
+                $<TARGET_FILE:${PROJECT_NAME}>.debug
         COMMAND ${CMAKE_OBJCOPY} --strip-debug
-                $<TARGET_FILE:${REMOTE_DESKTOP_TARGET}>
-        COMMAND ${CMAKE_OBJCOPY} --add-gnu-debuglink=$<TARGET_FILE:${REMOTE_DESKTOP_TARGET}>.debug
-                $<TARGET_FILE:${REMOTE_DESKTOP_TARGET}>
+                $<TARGET_FILE:${PROJECT_NAME}>
+        COMMAND ${CMAKE_OBJCOPY} --add-gnu-debuglink=$<TARGET_FILE:${PROJECT_NAME}>.debug
+                $<TARGET_FILE:${PROJECT_NAME}>
         COMMENT "Split debug symbols into .debug and strip executable"
     )
 endif()
 
-target_include_directories(${REMOTE_DESKTOP_TARGET} PRIVATE
+target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/server
 )
 
 if(FFMPEG_FOUND)
-    target_compile_definitions(${REMOTE_DESKTOP_TARGET} PRIVATE USE_FFMPEG)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE USE_FFMPEG)
     # USE_FFMPEG 需传播到使用 FFmpeg API 的静态库（静态库编译定义不自动传播）
     target_compile_definitions(Rdpserver PUBLIC USE_FFMPEG)
     target_compile_definitions(VideoEncoder PUBLIC USE_FFMPEG)
     target_link_libraries(Rdpserver PUBLIC VideoEncoder)
-    target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE VideoEncoder)
-    target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE ${FFMPEG_LIBRARIES} ${FFMPEG_EXTRA_LIBS})
+    target_link_libraries(${PROJECT_NAME} PRIVATE VideoEncoder)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${FFMPEG_LIBRARIES} ${FFMPEG_EXTRA_LIBS})
 endif()
 
 if(ENABLE_WEBRTC)
-    target_compile_definitions(${REMOTE_DESKTOP_TARGET} PRIVATE USE_WEBRTC)
-    target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE WebRtcSession)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE USE_WEBRTC)
+    target_link_libraries(${PROJECT_NAME} PRIVATE WebRtcSession)
 endif()
 
 # ---- Platform libraries for modules ----
@@ -242,14 +242,14 @@ elseif(UNIX AND NOT APPLE AND NOT ANDROID)
 endif()
 
 if(WIN32)
-    set_target_properties(${REMOTE_DESKTOP_TARGET} PROPERTIES WIN32_EXECUTABLE TRUE)
+    set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
     if(MSVC)
-        set_target_properties(${REMOTE_DESKTOP_TARGET} PROPERTIES LINK_FLAGS "/MANIFEST:NO")
+        set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS "/MANIFEST:NO")
         # Qt5: qtmain provides WinMain for /SUBSYSTEM:WINDOWS
         if(QT_VERSION_MAJOR EQUAL 6)
-            target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE Qt6::EntryPointPrivate)
+            target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::EntryPointPrivate)
         else()
-            target_link_libraries(${REMOTE_DESKTOP_TARGET} PRIVATE Qt5::WinMain)
+            target_link_libraries(${PROJECT_NAME} PRIVATE Qt5::WinMain)
         endif()
     endif()
 endif()
@@ -257,7 +257,7 @@ endif()
 if(ANDROID AND QT_VERSION_MAJOR EQUAL 6)
     # 阶段 1 只出 arm64-v8a（设备 MT6768 / Android 14）。targetSdk 沿用 Qt 默认，
     # minSdk 提到 29：MediaProjection 前台服务类型（mediaProjection）要求 API 29+。
-    set_target_properties(${REMOTE_DESKTOP_TARGET} PROPERTIES
+    set_target_properties(${PROJECT_NAME} PROPERTIES
         QT_ANDROID_ABIS "arm64-v8a"
         QT_ANDROID_PACKAGE_NAME "com.radiometer.remotedesk"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
@@ -272,5 +272,5 @@ if(ANDROID AND QT_VERSION_MAJOR EQUAL 6)
     # 死配置）。签名由 src/android_build_script/build_android.ps1 用仓库内置的
     # debug.keystore（别名 androiddebugkey / 口令 android，公开身份，不是商店签名）
     # zipalign + apksigner 显式完成，本机和 CI 因此出同一个签名。
-    qt_finalize_executable(${REMOTE_DESKTOP_TARGET})
+    qt_finalize_executable(${PROJECT_NAME})
 endif()

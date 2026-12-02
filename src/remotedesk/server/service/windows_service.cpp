@@ -225,7 +225,7 @@ void WINAPI WindowsService::serviceMain(DWORD argc, LPWSTR* argv)
 
     {
         int qtArgc = 1;
-        char* qtArgv[] = { const_cast<char*>("QtRemoteDesktop"), NULL };
+        char* qtArgv[] = { const_cast<char*>("RockchipRemoteDesktop"), NULL };
         QCoreApplication app(qtArgc, qtArgv);
 
         // 服务进程启用崩溃转储：main.cpp 的 platformMain 在 --service 分支提前

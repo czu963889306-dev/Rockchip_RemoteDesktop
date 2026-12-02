@@ -1,4 +1,4 @@
-# QtRemoteDesktop - Windows 64-bit one-key build.
+# RockchipRemoteDesktop - Windows 64-bit one-key build.
 # Companion of build_onekey_build.ps1, which is the Windows XP 32-bit
 # compatible path and pins FFmpeg 3.4.8 explicitly.
 #
@@ -23,7 +23,7 @@
 $ErrorActionPreference = 'Stop'
 
 Write-Host "=============================================="
-Write-Host "  QtRemoteDesktop 64-bit Build (FFmpeg 6.1.2)"
+Write-Host "  RockchipRemoteDesktop 64-bit Build (FFmpeg 6.1.2)"
 Write-Host "=============================================="
 Write-Host ""
 
@@ -295,7 +295,7 @@ function Stage-QtRuntime([string]$qtPrefix, [string]$mingwBin, [string]$targetDi
     }
     if ($copied -eq 0) {
         $wdq = Join-Path $qtPrefix 'bin\windeployqt.exe'
-        $exe = Join-Path $targetDir 'QtRemoteDesktop.exe'
+        $exe = Join-Path $targetDir 'RockchipRemoteDesktop.exe'
         if ((Test-Path $wdq) -and (Test-Path $exe)) {
             Write-Host "[runtime] no reference deployment found, running windeployqt"
             Invoke-StepChecked "windeployqt" {
@@ -444,7 +444,7 @@ Write-Host "=========================================="
 Write-Host "  Build Complete (64-bit)"
 Write-Host "=========================================="
 Write-Host ""
-Write-Host "Output : $binDir\QtRemoteDesktop.exe"
+Write-Host "Output : $binDir\RockchipRemoteDesktop.exe"
 Write-Host "FFmpeg : $outDir/ffmpeg_install-$ffmpegVersion"
 Write-Host "Check  : the log under bin64\logs\ should show 'Using HW encoder: h264_nvenc'"
 Write-Host "         (32-bit build.bat output in bin\ is untouched)"

@@ -1,5 +1,5 @@
 [Unit]
-Description=QtRemoteDesktop for the local GNOME Wayland session
+Description=RockchipRemoteDesktop for the local GNOME Wayland session
 PartOf=graphical-session.target
 After=org.gnome.Shell@wayland.service pipewire.service
 Wants=pipewire.service
@@ -10,7 +10,7 @@ WorkingDirectory=/opt/qtremotedesktop-host
 Environment=QT_QPA_PLATFORM=wayland
 Environment=QTRD_RK_CAPTURE_SOCKET=/run/qtremotedesktop-capture.sock
 Environment=QTRD_LOCAL_WEB_CURSOR=1
-ExecStart=/opt/qtremotedesktop-host/QtRemoteDesktop
+ExecStart=/opt/qtremotedesktop-host/RockchipRemoteDesktop
 Restart=on-failure
 RestartSec=3
 UMask=0077

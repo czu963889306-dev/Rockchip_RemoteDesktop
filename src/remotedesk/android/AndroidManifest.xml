@@ -31,7 +31,7 @@
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:hardwareAccelerated="true"
-        android:label="QtRemoteDesktop"
+        android:label="RockchipRemoteDesktop"
         android:icon="@drawable/ic_stat_remotedesk"
         android:enableOnBackInvokedCallback="false"
         android:allowBackup="true"
@@ -39,7 +39,7 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
-            android:label="QtRemoteDesktop"
+            android:label="RockchipRemoteDesktop"
             android:launchMode="singleTop"
             android:screenOrientation="unspecified"
             android:exported="true">
@@ -50,7 +50,7 @@
 
           <meta-data
                 android:name="android.app.lib_name"
-                android:value="QtRemoteDesktop" />
+                android:value="RockchipRemoteDesktop" />
 
           <meta-data
                 android:name="android.app.arguments"
